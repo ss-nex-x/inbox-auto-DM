@@ -1,7 +1,6 @@
-// ─── Webhook Tester (Dev only) ─────────────────────────────────────────────
-// POST /api/test-webhook
-// Body: { eventType, commentText, senderId, mediaId }
-// Simulates a Meta webhook hit to test your campaign matching + DM sending.
+// ─── Webhook Tester (Dev only) — shows ALL campaigns, not just first match ────
+// POST /api/test-webhook  { eventType, commentText, senderId, mediaId, dryRun }
+// GET  /api/test-webhook  — returns full system diagnostic
 
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebaseAdmin";
@@ -9,8 +8,78 @@ import { sendInstagramDM } from "@/lib/instagram";
 
 export const dynamic = "force-dynamic";
 
+/* ── GET: full system diagnostic ─────────────────────────────────────────── */
+export async function GET() {
+  const adminDb = getAdminDb();
+
+  // Load settings
+  const settingsDoc = await adminDb.collection("settings").doc("main").get();
+  const settings    = settingsDoc.data() || {};
+
+  // Load ALL campaigns (active + inactive)
+  const allSnap = await adminDb.collection("campaigns").get();
+  const allCamps = allSnap.docs.map(d => {
+    const data = d.data();
+    return {
+      id: d.id,
+      name: data.name,
+      active: data.active,
+      trigger: data.trigger,
+      keywords: data.keywords,
+      triggerAllMessages: data.triggerAllMessages,
+      mediaScope: data.mediaScope,
+      mediaId: data.mediaId,
+      nodeCount: (data.nodes || []).length,
+      edgeCount: (data.edges || []).length,
+      messageNodes: (data.nodes || []).filter(n => n.type === "messageNode").map(n => ({
+        id: n.id,
+        message: (data.nodeCfgs?.[n.id]?.message || "(empty)").slice(0, 60),
+      })),
+    };
+  });
+
+  // Load leads count
+  const leadsSnap = await adminDb.collection("leads").get();
+  const today = new Date().toISOString().slice(0, 10);
+  const todayLeads = leadsSnap.docs.filter(d => d.data().timestamp?.startsWith(today));
+
+  // Token check
+  const accessToken = settings.igAccessToken || process.env.INSTAGRAM_TOKEN;
+  let tokenStatus = "❌ No token found";
+  if (accessToken) {
+    try {
+      const r = await fetch(`https://graph.facebook.com/v19.0/me?access_token=${accessToken}`);
+      const j = await r.json();
+      tokenStatus = r.ok ? `✅ Valid — connected as: ${j.name || j.id}` : `❌ Token error: ${j.error?.message}`;
+    } catch (e) {
+      tokenStatus = `❌ Token check failed: ${e.message}`;
+    }
+  }
+
+  return NextResponse.json({
+    diagnostic: true,
+    settings: {
+      igUsername: settings.igUsername || "(not connected)",
+      igUserId: settings.igUserId || "(not set)",
+      hasToken: !!accessToken,
+      tokenStatus,
+    },
+    webhookUrl: {
+      configured: process.env.NEXT_PUBLIC_APP_URL
+        ? `${process.env.NEXT_PUBLIC_APP_URL}/api/webhook`
+        : "⚠️ NEXT_PUBLIC_APP_URL not set",
+      note: "This is what Meta sends events to. Must be a public HTTPS URL, NOT localhost.",
+    },
+    campaigns: allCamps,
+    leads: {
+      total: leadsSnap.size,
+      today: todayLeads.length,
+    },
+  });
+}
+
+/* ── POST: simulate a webhook event ─────────────────────────────────────── */
 export async function POST(req) {
-  // Only allow in development
   if (process.env.NODE_ENV === "production") {
     return NextResponse.json({ error: "Test endpoint disabled in production" }, { status: 403 });
   }
@@ -22,37 +91,42 @@ export async function POST(req) {
   const {
     eventType   = "comment",
     commentText = "link",
-    senderId    = "",       // Your own IG user ID to send test DM to yourself
+    senderId    = "",
     mediaId     = "",
-    dryRun      = false,    // true = don't actually send DM, just match
+    dryRun      = true,
+    matchAll    = false, // if true, don't stop at first match
   } = body;
 
   const adminDb = getAdminDb();
 
-  // Load settings
   const settingsDoc = await adminDb.collection("settings").doc("main").get();
   const settings    = settingsDoc.data() || {};
   const accessToken = settings.igAccessToken || process.env.INSTAGRAM_TOKEN;
   const igUserId    = settings.igUserId || "";
 
-  // Use the connected account's own ID if senderId is not provided
   const effectiveSenderId = senderId || igUserId;
 
   if (!effectiveSenderId) {
     return NextResponse.json({
-      error: "No senderId provided and no igUserId in settings. Connect Instagram first.",
+      error: "No senderId and no igUserId in settings/main. Connect Instagram first.",
     }, { status: 400 });
   }
 
-  const results = [];
+  // Token check
+  let tokenOk = false;
+  let tokenError = null;
+  if (accessToken) {
+    try {
+      const r = await fetch(`https://graph.facebook.com/v19.0/me?access_token=${accessToken}`);
+      tokenOk = r.ok;
+      if (!r.ok) { const j = await r.json(); tokenError = j.error?.message; }
+    } catch (e) { tokenError = e.message; }
+  }
 
-  // Load active campaigns
   const snap      = await adminDb.collection("campaigns").where("active", "==", true).get();
   const campaigns = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-  if (campaigns.length === 0) {
-    return NextResponse.json({ error: "No active campaigns found.", results });
-  }
+  const results = [];
 
   for (const camp of campaigns) {
     const matched = matchCampaign(camp, { eventType, commentText, mediaId });
@@ -63,11 +137,18 @@ export async function POST(req) {
         id: camp.id,
         matched: false,
         reason: diagnose(camp, { eventType, commentText, mediaId }),
+        campData: {
+          trigger: camp.trigger,
+          keywords: camp.keywords,
+          triggerAllMessages: camp.triggerAllMessages,
+          mediaScope: camp.mediaScope,
+          mediaId: camp.mediaId,
+        },
       });
       continue;
     }
 
-    // Walk the node graph
+    // Walk the graph
     const nodes    = camp.nodes    || [];
     const edges    = camp.edges    || [];
     const nodeCfgs = camp.nodeCfgs || {};
@@ -92,24 +173,30 @@ export async function POST(req) {
       const cfg = nodeCfgs[nodeId] || {};
 
       if (node.type === "messageNode") {
-        actions.push({ nodeId, type: "message", text: cfg.message || "(empty)", link: cfg.linkUrl || null });
-        if (!dryRun && cfg.message?.trim()) {
+        const action = { nodeId, type: "message", text: cfg.message || "(EMPTY — no message set!)", link: cfg.linkUrl || null };
+        if (!dryRun && cfg.message?.trim() && tokenOk) {
           try {
             await sendInstagramDM(effectiveSenderId, cfg.message, accessToken);
+            action.dmSent = true;
             if (cfg.linkLabel && cfg.linkUrl) {
               await sendInstagramDM(effectiveSenderId, `${cfg.linkLabel}: ${cfg.linkUrl}`, accessToken);
+              action.linkSent = true;
             }
           } catch (err) {
-            actions[actions.length - 1].error = err.message;
+            action.error = err.message;
           }
+        } else if (!dryRun && !tokenOk) {
+          action.error = `Token invalid: ${tokenError}`;
         }
+        actions.push(action);
       } else if (node.type === "followNode") {
         const lines = cfg.lines || ["Follow us to continue!"];
-        actions.push({ nodeId, type: "followRequest", text: lines.join("\n") });
-        if (!dryRun) {
-          try { await sendInstagramDM(effectiveSenderId, lines.join("\n"), accessToken); }
-          catch (err) { actions[actions.length - 1].error = err.message; }
+        const action = { nodeId, type: "followRequest", text: lines.join("\n") };
+        if (!dryRun && tokenOk) {
+          try { await sendInstagramDM(effectiveSenderId, lines.join("\n"), accessToken); action.dmSent = true; }
+          catch (err) { action.error = err.message; }
         }
+        actions.push(action);
       }
 
       for (const child of (adj[nodeId] || [])) {
@@ -121,17 +208,34 @@ export async function POST(req) {
       campaign: camp.name,
       id: camp.id,
       matched: true,
-      triggerType: camp.trigger,
+      trigger: camp.trigger,
       keywords: camp.keywords,
+      triggerAllMessages: camp.triggerAllMessages,
+      mediaScope: camp.mediaScope,
+      mediaId: camp.mediaId,
       nodes: nodes.length,
       edges: edges.length,
       actions,
+      warning: actions.length === 0
+        ? "⚠️ No actions found! Campaign has no Message/Follow nodes connected to the trigger."
+        : null,
       dryRun,
     });
-    break; // first match wins
+
+    if (!matchAll) break; // stop at first match (real webhook behaviour)
   }
 
-  return NextResponse.json({ ok: true, eventType, commentText, senderId: effectiveSenderId, results });
+  return NextResponse.json({
+    ok: true,
+    eventType,
+    commentText,
+    mediaId,
+    senderId: effectiveSenderId,
+    dryRun,
+    tokenOk,
+    tokenError,
+    results,
+  });
 }
 
 function matchCampaign(camp, { eventType, commentText, mediaId }) {
@@ -155,7 +259,7 @@ function matchCampaign(camp, { eventType, commentText, mediaId }) {
     return legacyKw.split(",").map(k => k.trim().toLowerCase()).some(kw => commentText.toLowerCase().includes(kw));
   }
 
-  return true;
+  return true; // no keyword filter = match all
 }
 
 function diagnose(camp, { eventType, commentText, mediaId }) {
@@ -163,10 +267,16 @@ function diagnose(camp, { eventType, commentText, mediaId }) {
   if (campTrigger && campTrigger !== eventType)
     return `Trigger type mismatch: campaign="${campTrigger}", event="${eventType}"`;
 
+  if (camp.mediaScope === "specific") {
+    if (!camp.mediaId) return "mediaScope=specific but no mediaId set";
+    if (mediaId && camp.mediaId !== mediaId)
+      return `mediaId mismatch: campaign="${camp.mediaId}", event="${mediaId}"`;
+  }
+
   if (Array.isArray(camp.keywords) && camp.keywords.length > 0) {
     const matched = camp.keywords.some(kw => commentText.toLowerCase().includes(kw.toLowerCase()));
     if (!matched) return `No keyword matched: text="${commentText}", keywords=[${camp.keywords.join(", ")}]`;
   }
 
-  return "No match";
+  return "No match (unknown reason)";
 }

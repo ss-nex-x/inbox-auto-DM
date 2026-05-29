@@ -13,8 +13,9 @@ export default function Dashboard() {
   const [igLoading, setIgLoading]   = useState(true);
 
   useEffect(() => {
-    let unsubLeads = () => {};
-    let unsubCamp  = () => {};
+    let unsubLeads    = () => {};
+    let unsubAllLeads = () => {};
+    let unsubCamp     = () => {};
 
     getFirebase().then(({ db }) => {
       if (!db) { setIgLoading(false); return; }
@@ -27,16 +28,25 @@ export default function Dashboard() {
             setIgLoading(false);
           });
 
+          // ── Recent 8 leads for the table display ──────────────────────────
           const leadsQ = query(collection(db, "leads"), orderBy("timestamp", "desc"), limit(8));
           unsubLeads = onSnapshot(leadsQ, (snap) => {
-            const leads = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-            setRecentLeads(leads);
-            const today = new Date().toISOString().slice(0, 10);
-            const todayCount = leads.filter((l) => l.timestamp?.startsWith(today) && l.dmSent).length;
-            setStats((s) => ({ ...s, totalLeads: snap.size, todayDMs: todayCount }));
+            setRecentLeads(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
             setLoading(false);
           });
 
+          // ── ALL leads — for correct totalLeads + todayDMs counts ──────────
+          const allLeadsQ = query(collection(db, "leads"), orderBy("timestamp", "desc"));
+          unsubAllLeads = onSnapshot(allLeadsQ, (snap) => {
+            const all   = snap.docs.map((d) => d.data());
+            const today = new Date().toISOString().slice(0, 10);
+            const todayCount = all.filter(
+              (l) => l.timestamp?.startsWith(today) && l.dmSent
+            ).length;
+            setStats((s) => ({ ...s, totalLeads: all.length, todayDMs: todayCount }));
+          });
+
+          // ── Campaigns stats ───────────────────────────────────────────────
           const campQ = query(collection(db, "campaigns"));
           unsubCamp = onSnapshot(campQ, (snap) => {
             const active = snap.docs.filter((d) => d.data().active).length;
@@ -47,7 +57,7 @@ export default function Dashboard() {
       );
     });
 
-    return () => { unsubLeads(); unsubCamp(); };
+    return () => { unsubLeads(); unsubAllLeads(); unsubCamp(); };
   }, []);
 
   const STATS = [

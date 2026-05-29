@@ -158,11 +158,11 @@ function SettingsContent() {
                       </div>
                     )}
                   </div>
-                  <span className="badge badge-green">✓ Active</span>
+                  <TokenStatusBadge />
                 </div>
 
                 <div style={{ display: "flex", gap: 10 }}>
-                  <a href="/connect-instagram" className="btn btn-ghost btn-sm">Reconnect</a>
+                  <a href="/connect-instagram" className="btn btn-primary btn-sm">🔄 Reconnect (fix expired token)</a>
                   <button className="btn btn-danger btn-sm" onClick={handleDisconnect}>Disconnect</button>
                 </div>
               </div>
@@ -195,7 +195,8 @@ function SettingsContent() {
             <div style={{ fontWeight: 700, marginBottom: 12, fontSize: 15 }}>📡 Your Webhook URL</div>
             <p style={{ color: "var(--text-secondary)", fontSize: 13, marginBottom: 12 }}>
               Paste into <strong>Meta App Dashboard → Webhooks</strong>. Subscribe to the{" "}
-              <code style={{ background: "rgba(255,255,255,0.1)", padding: "1px 6px", borderRadius: 4 }}>comments</code> field.
+              <code style={{ background: "rgba(255,255,255,0.1)", padding: "1px 6px", borderRadius: 4 }}>comments</code> and{" "}
+              <code style={{ background: "rgba(255,255,255,0.1)", padding: "1px 6px", borderRadius: 4 }}>messages</code> fields.
             </p>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <div style={{
@@ -203,12 +204,22 @@ function SettingsContent() {
                 padding: "10px 14px", fontFamily: "monospace", fontSize: 12,
                 border: "1px solid var(--border)", color: "var(--text-primary)"
               }}>
-                {typeof window !== "undefined" ? window.location.origin : "https://yourapp.vercel.app"}/api/webhook
+                {process.env.NEXT_PUBLIC_APP_URL || (typeof window !== "undefined" ? window.location.origin : "https://yourapp.vercel.app")}/api/webhook
               </div>
               <button className="btn btn-primary btn-sm" onClick={copyWebhook}>
                 {copied ? "✓ Copied!" : "Copy"}
               </button>
             </div>
+            {typeof window !== "undefined" && window.location.hostname === "localhost" && (
+              <div style={{
+                marginTop: 10, padding: "8px 12px", background: "rgba(245,158,11,0.15)",
+                border: "1px solid rgba(245,158,11,0.4)", borderRadius: 8,
+                fontSize: 12, color: "#fbbf24"
+              }}>
+                ⚠️ You&apos;re on localhost — Meta cannot send events here. Deploy to Vercel and use that URL above.
+                The URL above shows your <code>NEXT_PUBLIC_APP_URL</code> which is correct to use in Meta.
+              </div>
+            )}
           </div>
 
           {/* ── Setup Checklist ─────────────────────────────────────────── */}
@@ -239,43 +250,8 @@ function SettingsContent() {
             </div>
           </div>
 
-          {/* ── Manual Token Fallback ───────────────────────────────────── */}
-          <details>
-            <summary style={{
-              cursor: "pointer", color: "var(--text-muted)", fontSize: 13,
-              userSelect: "none", padding: "8px 0"
-            }}>
-              ⚙️ Advanced: Manual Token Entry (fallback)
-            </summary>
-            <div className="card" style={{ marginTop: 12 }}>
-              <div style={{ fontWeight: 700, marginBottom: 16, fontSize: 15 }}>🔑 Manual Access Tokens</div>
-              <form onSubmit={saveSettings}>
-                <div className="form-group">
-                  <label className="form-label">Instagram / Page Access Token</label>
-                  <input className="form-input" type="password" placeholder="EAAB…"
-                    value={settings.instagramToken || ""}
-                    onChange={(e) => setSettings({ ...settings, instagramToken: e.target.value })} />
-                  <div className="form-hint">Long-lived token from Graph API Explorer. Valid for 60 days.</div>
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Verify Token</label>
-                  <input className="form-input" placeholder="mySecretVerifyToken123"
-                    value={settings.verifyToken || ""}
-                    onChange={(e) => setSettings({ ...settings, verifyToken: e.target.value })} />
-                  <div className="form-hint">Must match your <code>VERIFY_TOKEN</code> env var.</div>
-                </div>
-                <div className="form-group">
-                  <label className="form-label">Facebook Page ID</label>
-                  <input className="form-input" placeholder="123456789012345"
-                    value={settings.pageId || ""}
-                    onChange={(e) => setSettings({ ...settings, pageId: e.target.value })} />
-                </div>
-                <button type="submit" className="btn btn-primary" disabled={saving}>
-                  {saving ? <span className="spinner" /> : saved ? "✓ Saved!" : "Save Settings"}
-                </button>
-              </form>
-            </div>
-          </details>
+          {/* ── Fix Token Card ────────────────────────────────────────────── */}
+          <FixTokenCard />
 
         </div>
       </main>
@@ -292,3 +268,141 @@ function InstagramIcon() {
     </svg>
   );
 }
+
+function FixTokenCard() {
+  const [token, setToken]         = useState("");
+  const [show, setShow]           = useState(false);
+  const [saving, setSaving]       = useState(false);
+  const [msg, setMsg]             = useState(null);
+  const [refreshing, setRefreshing] = useState(false);
+
+  async function handleSaveToken(e) {
+    e.preventDefault();
+    if (!token.trim()) return;
+    setSaving(true); setMsg(null);
+    try {
+      const { getFirebase } = await import("@/lib/firebase");
+      const { db } = await getFirebase();
+      const { doc, setDoc } = await import("firebase/firestore");
+      await setDoc(doc(db, "settings", "main"), { igAccessToken: token.trim() }, { merge: true });
+      setMsg({ type: "ok", text: "✅ Token saved! Reload the page to verify." });
+      setToken("");
+    } catch (err) {
+      setMsg({ type: "err", text: "❌ Error: " + err.message });
+    }
+    setSaving(false);
+  }
+
+  async function handleRefresh() {
+    setRefreshing(true); setMsg(null);
+    try {
+      const r = await fetch("/api/auth/refresh-token");
+      const d = await r.json();
+      if (d.ok) {
+        setMsg({ type: "ok", text: `✅ Token refreshed! Expires in ${d.expiresIn}.` });
+        // Refresh the badge
+        window.location.reload();
+      } else {
+        setMsg({ type: "err", text: `❌ ${d.error || "Refresh failed"} — ${d.hint || ""}` });
+      }
+    } catch (err) {
+      setMsg({ type: "err", text: "❌ " + err.message });
+    }
+    setRefreshing(false);
+  }
+
+  return (
+    <div className="card" style={{ borderColor: "rgba(245,158,11,0.3)", background: "rgba(245,158,11,0.05)" }}>
+      <div style={{ fontWeight: 700, marginBottom: 4, fontSize: 15 }}>🔑 Fix Expired Token</div>
+      <div style={{ color: "var(--text-secondary)", fontSize: 13, marginBottom: 16 }}>
+        Your token expired. Either auto-refresh it (if it recently expired) or paste a fresh one from{" "}
+        <a href="https://developers.facebook.com/tools/explorer/" target="_blank" rel="noreferrer"
+          style={{ color: "var(--accent-light)" }}>Meta Graph API Explorer →</a>
+      </div>
+
+      <div style={{ display: "flex", gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
+        <button className="btn btn-primary btn-sm" onClick={handleRefresh} disabled={refreshing}>
+          {refreshing ? <><span className="spinner" style={{ width: 12, height: 12 }} /> Refreshing…</> : "🔄 Auto-Refresh Token"}
+        </button>
+        <button className="btn btn-ghost btn-sm" onClick={() => setShow(s => !s)}>
+          {show ? "Hide" : "📋 Paste Token Manually"}
+        </button>
+      </div>
+
+      {show && (
+        <form onSubmit={handleSaveToken} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <div>
+            <label className="form-label">
+              Long-lived Token from Graph API Explorer
+              <span style={{ color: "var(--text-muted)", fontWeight: 400, marginLeft: 8, fontSize: 11 }}>
+                (starts with EAAG… or IGQV…)
+              </span>
+            </label>
+            <input
+              className="form-input"
+              type="text"
+              placeholder="EAAG… or IGQV…"
+              value={token}
+              onChange={e => setToken(e.target.value)}
+              style={{ fontFamily: "monospace", fontSize: 12 }}
+            />
+            <div className="form-hint" style={{ marginTop: 6 }}>
+              In Graph API Explorer: select your page, click &ldquo;Generate Token&rdquo;, then exchange for long-lived at{" "}
+              <code>/oauth/access_token?grant_type=fb_exchange_token</code>
+            </div>
+          </div>
+          <button type="submit" className="btn btn-primary btn-sm" style={{ width: "fit-content" }} disabled={saving}>
+            {saving ? <span className="spinner" style={{ width: 12, height: 12 }} /> : "💾 Save Token"}
+          </button>
+        </form>
+      )}
+
+      {msg && (
+        <div style={{
+          marginTop: 12, padding: "10px 14px", borderRadius: 8, fontSize: 13,
+          background: msg.type === "ok" ? "rgba(34,211,165,0.1)" : "rgba(239,68,68,0.1)",
+          border: `1px solid ${msg.type === "ok" ? "rgba(34,211,165,0.3)" : "rgba(239,68,68,0.3)"}`,
+          color: msg.type === "ok" ? "#22d3a5" : "#ef4444",
+        }}>
+          {msg.text}
+        </div>
+      )}
+    </div>
+  );
+}
+
+
+
+function TokenStatusBadge() {
+  const [status, setStatus] = useState("checking"); // "checking" | "ok" | "error"
+  const [detail, setDetail] = useState("");
+
+  useEffect(() => {
+    fetch("/api/test-webhook")
+      .then(r => r.json())
+      .then(data => {
+        const s = data?.settings?.tokenStatus || "";
+        if (s.includes("✅") || s.includes("Valid")) {
+          setStatus("ok");
+          setDetail(s);
+        } else {
+          setStatus("error");
+          setDetail(s);
+        }
+      })
+      .catch(() => { setStatus("error"); setDetail("Could not check token"); });
+  }, []);
+
+  if (status === "checking") {
+    return <span className="badge" style={{ background: "rgba(255,255,255,0.1)", color: "var(--text-muted)" }}>⏳ Checking token…</span>;
+  }
+  if (status === "ok") {
+    return <span className="badge badge-green" title={detail}>✓ Token Valid</span>;
+  }
+  return (
+    <span className="badge badge-red" title={detail} style={{ cursor: "pointer" }}>
+      ⚠️ Token Expired — Reconnect!
+    </span>
+  );
+}
+
