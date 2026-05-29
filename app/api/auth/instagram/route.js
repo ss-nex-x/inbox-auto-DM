@@ -58,14 +58,15 @@ export async function GET() {
     "instagram_business_manage_insights",
   ].join(",");
 
-  // Matches the exact working URL format with force_reauth=true
+  // Matches the exact working URL format with force_reauth=true and state parameter
   const authUrl =
     `https://www.instagram.com/oauth/authorize` +
     `?force_reauth=true` +
     `&client_id=${APP_ID}` +
     `&redirect_uri=${encodeURIComponent(REDIRECT_URI)}` +
     `&response_type=code` +
-    `&scope=${encodeURIComponent(scopes)}`;
+    `&scope=${encodeURIComponent(scopes)}` +
+    `&state=${state}`;
 
   return NextResponse.redirect(authUrl);
 }
