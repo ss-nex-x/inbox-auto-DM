@@ -1,5 +1,5 @@
 // app/api/auth/instagram/route.js
-// GET /api/auth/instagram  →  Redirects user to Instagram OAuth (2025 - Instagram Login for Business)
+// GET /api/auth/instagram  →  Redirects to Instagram's own OAuth login page
 import { NextResponse } from "next/server";
 import { cookies }      from "next/headers";
 import crypto           from "crypto";
@@ -15,42 +15,40 @@ export async function GET() {
     return new NextResponse(
       `<html><body style="font-family:sans-serif;padding:40px;background:#0a0a0f;color:#fff">
         <h2>⚠️ META_APP_ID not configured</h2>
-        <p>Open <code>.env.local</code> and set your real <strong>META_APP_ID</strong>.</p>
-        <p>Get it from: <a href="https://developers.facebook.com/apps" target="_blank" style="color:#f09433">developers.facebook.com/apps</a></p>
-        <p>→ Your App → App Settings → Basic → App ID</p>
+        <p>Add your real <strong>META_APP_ID</strong> to .env.local</p>
+        <p>Get it from: <a href="https://developers.facebook.com/apps" style="color:#f09433">developers.facebook.com/apps</a></p>
         <a href="/connect-instagram" style="color:#f471b5">← Go back</a>
       </body></html>`,
       { status: 400, headers: { "Content-Type": "text/html" } }
     );
   }
 
-  // Generate a CSRF state token
+  // Generate CSRF state token
   const state = crypto.randomBytes(16).toString("hex");
 
-  // Store state in a short-lived cookie
   const cookieStore = await cookies();
   cookieStore.set("ig_oauth_state", state, {
     httpOnly: true,
     secure:   process.env.NODE_ENV === "production",
-    maxAge:   600, // 10 minutes
+    maxAge:   600,
     sameSite: "lax",
     path:     "/",
   });
 
-  // ── Instagram Login for Business (2025) ──────────────────────────────────
-  // Uses graph.facebook.com OAuth with instagram_business_* scopes.
-  // This shows the Instagram login page (instagram.com/accounts/login)
-  // when the user is not already logged into Facebook in the browser.
+  // ─────────────────────────────────────────────────────────────────────────────
+  // IMPORTANT: Use instagram.com/oauth/authorize (NOT facebook.com/dialog/oauth)
   //
-  // Required setup in Meta App Dashboard:
-  //   1. Add product: "Instagram" → "Instagram Login for Business"
-  //   2. Add redirect URI: <APP_URL>/api/auth/instagram/callback
-  //   3. Your Instagram account must be added as a Tester (if app is in Dev mode)
+  // instagram_business_basic           → valid ONLY with instagram.com/oauth/authorize
+  // instagram_business_manage_messages → valid ONLY with instagram.com/oauth/authorize
+  // instagram_business_manage_comments → valid ONLY with instagram.com/oauth/authorize
   //
-  // Scopes:
-  //   instagram_business_basic           → read profile, media
-  //   instagram_business_manage_messages → send/receive DMs
-  //   instagram_business_manage_comments → read & reply to comments
+  // Token exchange then uses api.instagram.com/oauth/access_token (POST)
+  //
+  // Required in Meta App Dashboard:
+  //   Products → Instagram → "Instagram Login for Business" → Set Up
+  //   Valid OAuth Redirect URIs → add: <APP_URL>/api/auth/instagram/callback
+  //   If app is in Dev mode → Roles → Add your IG account as Instagram Tester
+  // ─────────────────────────────────────────────────────────────────────────────
 
   const scopes = [
     "instagram_business_basic",
@@ -58,14 +56,14 @@ export async function GET() {
     "instagram_business_manage_comments",
   ].join(",");
 
+  // This URL shows instagram.com/accounts/login — NOT the Facebook dialog
   const authUrl =
-    `https://www.facebook.com/dialog/oauth` +
+    `https://www.instagram.com/oauth/authorize` +
     `?client_id=${APP_ID}` +
     `&redirect_uri=${encodeURIComponent(REDIRECT_URI)}` +
     `&scope=${encodeURIComponent(scopes)}` +
     `&state=${state}` +
-    `&response_type=code` +
-    `&display=popup`;
+    `&response_type=code`;
 
   return NextResponse.redirect(authUrl);
 }
