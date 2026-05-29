@@ -93,6 +93,7 @@ export async function POST(req) {
     commentText = "link",
     senderId    = "",
     mediaId     = "",
+    commentId   = "",
     dryRun      = true,
     matchAll    = false, // if true, don't stop at first match
   } = body;
@@ -176,10 +177,21 @@ export async function POST(req) {
         const action = { nodeId, type: "message", text: cfg.message || "(EMPTY — no message set!)", link: cfg.linkUrl || null };
         if (!dryRun && cfg.message?.trim() && tokenOk) {
           try {
-            await sendInstagramDM(effectiveSenderId, cfg.message, accessToken);
+            let textToSend = cfg.message;
+            let recipient = { id: effectiveSenderId };
+
+            if (commentId) {
+              recipient = { comment_id: commentId };
+              if (cfg.linkLabel && cfg.linkUrl) {
+                textToSend += `\n\n🔗 ${cfg.linkLabel}: ${cfg.linkUrl}`;
+              }
+            }
+
+            await sendInstagramDM(recipient, textToSend, accessToken);
             action.dmSent = true;
-            if (cfg.linkLabel && cfg.linkUrl) {
-              await sendInstagramDM(effectiveSenderId, `${cfg.linkLabel}: ${cfg.linkUrl}`, accessToken);
+
+            if (!commentId && cfg.linkLabel && cfg.linkUrl) {
+              await sendInstagramDM({ id: effectiveSenderId }, `${cfg.linkLabel}: ${cfg.linkUrl}`, accessToken);
               action.linkSent = true;
             }
           } catch (err) {
@@ -193,8 +205,11 @@ export async function POST(req) {
         const lines = cfg.lines || ["Follow us to continue!"];
         const action = { nodeId, type: "followRequest", text: lines.join("\n") };
         if (!dryRun && tokenOk) {
-          try { await sendInstagramDM(effectiveSenderId, lines.join("\n"), accessToken); action.dmSent = true; }
-          catch (err) { action.error = err.message; }
+          try {
+            const recipient = commentId ? { comment_id: commentId } : { id: effectiveSenderId };
+            await sendInstagramDM(recipient, lines.join("\n"), accessToken);
+            action.dmSent = true;
+          } catch (err) { action.error = err.message; }
         }
         actions.push(action);
       }
