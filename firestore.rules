@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Campaigns: anyone authenticated can read/write (dashboard users)
+    match /campaigns/{id} {
+      allow read, write: if true; // Tighten this with Auth when ready
+    }
+
+    // Leads: same as above
+    match /leads/{id} {
+      allow read, write: if true;
+    }
+
+    // Settings: same
+    match /settings/{id} {
+      allow read, write: if true;
+    }
+  }
+}

@@ -1,0 +1,18 @@
+import "./globals.css";
+import { Inter } from "next/font/google";
+
+const inter = Inter({ subsets: ["latin"] });
+
+export const metadata = {
+  title: "InstaReach — Instagram Auto-DM Dashboard",
+  description:
+    "Automatically send Instagram DMs when someone comments a keyword on your Reels. Keyword-triggered DM automation for creators and agencies.",
+};
+
+export default function RootLayout({ children }) {
+  return (
+    <html lang="en">
+      <body className={inter.className}>{children}</body>
+    </html>
+  );
+}
