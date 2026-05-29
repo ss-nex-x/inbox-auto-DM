@@ -197,19 +197,32 @@ export async function POST(req) {
             let textToSend = cfg.message;
             let recipient = { id: effectiveSenderId };
 
-            if (commentId) {
-              recipient = { comment_id: commentId };
-              if (cfg.linkLabel && cfg.linkUrl) {
+            if (!commentId && cfg.linkLabel && cfg.linkUrl) {
+              const buttonPayload = {
+                attachment: {
+                  type: "template",
+                  payload: {
+                    template_type: "button",
+                    text: textToSend,
+                    buttons: [
+                      {
+                        type: "web_url",
+                        url: cfg.linkUrl,
+                        title: cfg.linkLabel.slice(0, 20)
+                      }
+                    ]
+                  }
+                }
+              };
+              await sendInstagramDM(recipient, buttonPayload, accessToken);
+              action.dmSent = true;
+              action.linkSent = true;
+            } else {
+              if (commentId && cfg.linkLabel && cfg.linkUrl) {
                 textToSend += `\n\n🔗 ${cfg.linkLabel}: ${cfg.linkUrl}`;
               }
-            }
-
-            await sendInstagramDM(recipient, textToSend, accessToken);
-            action.dmSent = true;
-
-            if (!commentId && cfg.linkLabel && cfg.linkUrl) {
-              await sendInstagramDM({ id: effectiveSenderId }, `${cfg.linkLabel}: ${cfg.linkUrl}`, accessToken);
-              action.linkSent = true;
+              await sendInstagramDM(recipient, textToSend, accessToken);
+              action.dmSent = true;
             }
           } catch (err) {
             action.error = err.message;

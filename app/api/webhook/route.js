@@ -270,14 +270,32 @@ async function executeGraph(camp, { senderId, commentText, accessToken, adminDb,
             }
           }
 
-          console.log(`[Webhook] 📨 Sending DM (recipient: ${JSON.stringify(recipient)}): "${textToSend.slice(0, 60)}..."`);
-          await sendInstagramDM(recipient, textToSend, accessToken);
-          dmSent = true;
-
-          // Only send separate follow-up message if we did NOT use commentId (i.e., we are in a DM thread already)
           if (!commentId && cfg.linkLabel && cfg.linkUrl) {
-            const linkText = `${cfg.linkLabel}: ${cfg.linkUrl}`;
-            await sendInstagramDM({ id: senderId }, linkText, accessToken);
+            // Direct DM context: Send a rich Button Template message!
+            const buttonPayload = {
+              attachment: {
+                type: "template",
+                payload: {
+                  template_type: "button",
+                  text: text, // Use original text without appends
+                  buttons: [
+                    {
+                      type: "web_url",
+                      url: cfg.linkUrl,
+                      title: cfg.linkLabel.slice(0, 20)
+                    }
+                  ]
+                }
+              }
+            };
+            console.log(`[Webhook] 📨 Sending Button Template DM to ${senderId}: "${text.slice(0, 60)}..."`);
+            await sendInstagramDM(recipient, buttonPayload, accessToken);
+            dmSent = true;
+          } else {
+            // Private reply (commentId) or no link: send text
+            console.log(`[Webhook] 📨 Sending plain text DM (recipient: ${JSON.stringify(recipient)}): "${textToSend.slice(0, 60)}..."`);
+            await sendInstagramDM(recipient, textToSend, accessToken);
+            dmSent = true;
           }
         } catch (err) {
           console.error(`[Webhook] ❌ DM failed: ${err.message}`);
