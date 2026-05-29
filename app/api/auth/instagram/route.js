@@ -54,16 +54,18 @@ export async function GET() {
     "instagram_business_basic",
     "instagram_business_manage_messages",
     "instagram_business_manage_comments",
+    "instagram_business_content_publish",
+    "instagram_business_manage_insights",
   ].join(",");
 
-  // This URL shows instagram.com/accounts/login — NOT the Facebook dialog
+  // Matches the exact working URL format with force_reauth=true
   const authUrl =
     `https://www.instagram.com/oauth/authorize` +
-    `?client_id=${APP_ID}` +
+    `?force_reauth=true` +
+    `&client_id=${APP_ID}` +
     `&redirect_uri=${encodeURIComponent(REDIRECT_URI)}` +
-    `&scope=${encodeURIComponent(scopes)}` +
-    `&state=${state}` +
-    `&response_type=code`;
+    `&response_type=code` +
+    `&scope=${encodeURIComponent(scopes)}`;
 
   return NextResponse.redirect(authUrl);
 }
