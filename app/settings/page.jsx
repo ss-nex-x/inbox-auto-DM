@@ -162,7 +162,7 @@ function SettingsContent() {
                 </div>
 
                 <div style={{ display: "flex", gap: 10 }}>
-                  <a href="/connect-instagram" className="btn btn-primary btn-sm">🔄 Reconnect (fix expired token)</a>
+                  <a href="/api/auth/instagram" className="btn btn-primary btn-sm">🔄 Reconnect (fix expired token)</a>
                   <button className="btn btn-danger btn-sm" onClick={handleDisconnect}>Disconnect</button>
                 </div>
               </div>

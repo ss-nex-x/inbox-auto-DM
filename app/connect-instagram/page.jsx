@@ -253,27 +253,43 @@ function ConnectInstagramContent() {
                   }}>LIVE</div>
                 </div>
 
-                <div style={{ display: "flex", gap: 10 }}>
+                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
                   <a href="/campaigns" style={{
-                    flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
+                    display: "flex", alignItems: "center", justifyContent: "center", gap: 8,
                     background: "linear-gradient(135deg, #8352fd, #f471b5)",
                     color: "#fff", borderRadius: 12, padding: "14px 20px",
                     fontWeight: 700, fontSize: 14, textDecoration: "none",
-                    boxShadow: "0 8px 24px rgba(131,82,253,0.35)", border: "none", cursor: "pointer"
+                    boxShadow: "0 8px 24px rgba(131,82,253,0.35)", border: "none", cursor: "pointer",
+                    textAlign: "center"
                   }}>
                     🎯 Set Up Automation →
                   </a>
-                  <button
-                    onClick={handleDisconnect}
-                    disabled={disconnecting}
-                    style={{
-                      background: "rgba(248,113,113,0.1)", color: "#f87171",
-                      border: "1px solid rgba(248,113,113,0.3)", borderRadius: 12,
-                      padding: "14px 16px", fontWeight: 600, fontSize: 13, cursor: "pointer"
-                    }}
-                  >
-                    {disconnecting ? "…" : "Disconnect"}
-                  </button>
+                  
+                  <div style={{ display: "flex", gap: 10 }}>
+                    <button
+                      onClick={handleLogin}
+                      disabled={connecting}
+                      style={{
+                        flex: 1, display: "flex", alignItems: "center", justifyContent: "center", gap: 6,
+                        background: "rgba(131,82,253,0.1)", color: "#8352fd",
+                        border: "1px solid rgba(131,82,253,0.3)", borderRadius: 12,
+                        padding: "12px 14px", fontWeight: 600, fontSize: 13, cursor: "pointer"
+                      }}
+                    >
+                      {connecting ? "…" : "🔄 Re-authorize"}
+                    </button>
+                    <button
+                      onClick={handleDisconnect}
+                      disabled={disconnecting}
+                      style={{
+                        background: "rgba(248,113,113,0.1)", color: "#f87171",
+                        border: "1px solid rgba(248,113,113,0.3)", borderRadius: 12,
+                        padding: "12px 14px", fontWeight: 600, fontSize: 13, cursor: "pointer"
+                      }}
+                    >
+                      {disconnecting ? "…" : "Disconnect"}
+                    </button>
+                  </div>
                 </div>
               </div>
             ) : (
