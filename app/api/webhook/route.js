@@ -1,153 +1,319 @@
-// ─── Meta Webhook Handler (v2 — supports visual flow campaigns) ───────────────
+// ─── Meta Webhook Handler (v3 — node-graph campaign executor) ─────────────────
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebaseAdmin";
 import { sendInstagramDM } from "@/lib/instagram";
 
 export const dynamic = "force-dynamic";
 
+/* ────────────────────────────────────────────────────────────────────────────
+   GET  — Meta webhook verification
+   ──────────────────────────────────────────────────────────────────────────── */
 export async function GET(req) {
   const { searchParams } = new URL(req.url);
   const mode      = searchParams.get("hub.mode");
   const token     = searchParams.get("hub.verify_token");
   const challenge = searchParams.get("hub.challenge");
   if (mode === "subscribe" && token === process.env.VERIFY_TOKEN) {
-    console.log("[Webhook] Verified ✓");
+    console.log("[Webhook] ✅ Verified");
     return new Response(challenge, { status: 200 });
   }
   return new Response("Forbidden", { status: 403 });
 }
 
+/* ────────────────────────────────────────────────────────────────────────────
+   POST  — Incoming Instagram events
+   ──────────────────────────────────────────────────────────────────────────── */
 export async function POST(req) {
   let body;
-  try { body = await req.json(); } catch {
-    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
-  }
+  try { body = await req.json(); }
+  catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
+
+  console.log("[Webhook] Received payload:", JSON.stringify(body).slice(0, 500));
+
   if (body.object === "instagram" || body.object === "page") {
     for (const entry of body.entry || []) {
+      // Messaging events (DMs, story replies)
+      for (const msg of entry.messaging || []) {
+        await processMessaging(msg).catch(e =>
+          console.error("[Webhook] processMessaging error:", e.message, e.stack)
+        );
+      }
+      // Change events (comments, mentions)
       for (const change of entry.changes || []) {
-        await processChange(change).catch(e => console.error("[Webhook] processChange error:", e.message));
+        await processChange(change).catch(e =>
+          console.error("[Webhook] processChange error:", e.message, e.stack)
+        );
       }
     }
   }
   return NextResponse.json({ status: "ok" });
 }
 
+/* ────────────────────────────────────────────────────────────────────────────
+   Parse comment / mention changes
+   ──────────────────────────────────────────────────────────────────────────── */
 async function processChange(change) {
   const field = change.field;
   const value = change.value;
 
-  // Determine event type
-  let eventType = null;
+  let eventType   = null;
   let commentText = "";
-  let senderId = "";
-  let mediaId = "";
+  let senderId    = "";
+  let mediaId     = "";
 
   if (field === "comments" || field === "mentions") {
-    eventType = "comment";
+    eventType   = "comment";
     commentText = value?.text || "";
     senderId    = value?.from?.id || value?.sender?.id || "";
     mediaId     = value?.media?.id || value?.media_id || "";
-  } else if (field === "messages") {
-    eventType = "dm";
-    commentText = value?.message?.text || "";
-    senderId    = value?.sender?.id || "";
   } else if (field === "story_insights" || field === "story_mentions") {
-    eventType = "story_reply";
+    eventType   = "story_reply";
     commentText = value?.text || "";
     senderId    = value?.from?.id || "";
+  } else {
+    return; // not handled here — DMs come through entry.messaging
   }
 
   if (!eventType || !senderId) return;
+  await runCampaigns({ eventType, commentText, senderId, mediaId });
+}
 
-  console.log(`[Webhook] ${eventType} from ${senderId}: "${commentText}"`);
+/* ────────────────────────────────────────────────────────────────────────────
+   Parse DM / story-reply messaging events
+   ──────────────────────────────────────────────────────────────────────────── */
+async function processMessaging(msg) {
+  // Ignore echo messages (sent by the page itself)
+  if (msg.message?.is_echo) return;
 
-  const adminDb = getAdminDb();
-  const snapshot = await adminDb.collection("campaigns").where("active", "==", true).get();
-  const campaigns = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+  const senderId    = msg.sender?.id || "";
+  const commentText = msg.message?.text || "";
+  const eventType   = "dm";
+
+  if (!senderId) return;
+  await runCampaigns({ eventType, commentText, senderId, mediaId: "" });
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Core: find matching campaigns and execute their node graphs
+   ──────────────────────────────────────────────────────────────────────────── */
+async function runCampaigns({ eventType, commentText, senderId, mediaId }) {
+  console.log(`[Webhook] Event: ${eventType} | sender: ${senderId} | text: "${commentText}" | mediaId: "${mediaId}"`);
+
+  const adminDb  = getAdminDb();
+
+  // Load active campaigns
+  const snap     = await adminDb.collection("campaigns").where("active", "==", true).get();
+  const campaigns = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+  if (campaigns.length === 0) {
+    console.log("[Webhook] No active campaigns found.");
+    return;
+  }
+
+  // Get IG access token from settings
+  const settingsDoc = await adminDb.collection("settings").doc("main").get();
+  const accessToken = settingsDoc.data()?.igAccessToken || process.env.INSTAGRAM_TOKEN;
+
+  if (!accessToken) {
+    console.error("[Webhook] ❌ No access token found in settings or env.");
+    return;
+  }
 
   for (const camp of campaigns) {
+    console.log(`[Webhook] Checking campaign: "${camp.name}" (id: ${camp.id})`);
     const matched = matchCampaign(camp, { eventType, commentText, mediaId });
-    if (!matched) continue;
-
-    console.log(`[Webhook] Matched: "${camp.name}"`);
-
-    // Get access token from settings
-    const settingsDoc = await adminDb.collection("settings").doc("main").get();
-    const token = settingsDoc.data()?.igAccessToken || process.env.INSTAGRAM_TOKEN;
-
-    // Execute actions in order
-    const actions = camp.actions || [];
-
-    // Legacy support: if no actions array, fall back to old replyMessage
-    if (actions.length === 0 && camp.replyMessage) {
-      await sendInstagramDM(senderId, camp.replyMessage, token);
-      await logLead(adminDb, { senderId, commentText, mediaId, camp, dmSent: true });
-      await updateStats(adminDb, camp);
+    if (!matched) {
+      console.log(`[Webhook] ↳ No match.`);
       continue;
     }
 
-    for (const action of actions) {
-      if (action.type === "message") {
-        await sendInstagramDM(senderId, action.messageText, token);
-      } else if (action.type === "follow_request") {
-        // Send the follow-request message (user clicks button reply to continue)
-        await sendInstagramDM(senderId, action.messageText, token);
-      }
-    }
+    console.log(`[Webhook] ✅ Matched campaign: "${camp.name}"`);
 
-    await logLead(adminDb, { senderId, commentText, mediaId, camp, dmSent: true });
+    // Execute the node graph
+    const dmSent = await executeGraph(camp, { senderId, commentText, accessToken, adminDb });
+
+    // Log lead + update stats
+    await logLead(adminDb, { senderId, commentText, mediaId, camp, dmSent });
     await updateStats(adminDb, camp);
-    break; // only match first campaign per event
+    break; // one campaign per event
   }
 }
 
+/* ────────────────────────────────────────────────────────────────────────────
+   matchCampaign  — reads the NEW builder schema
+   Builder saves:
+     camp.trigger            = "comment" | "dm" | "story_reply" | ...  (string)
+     camp.triggerAllMessages = true | false
+     camp.keywords           = ["link", "free"]   (array of strings)
+     camp.mediaScope         = "all" | "specific" | "position"
+     camp.mediaId            = "17854321..."
+   ──────────────────────────────────────────────────────────────────────────── */
 function matchCampaign(camp, { eventType, commentText, mediaId }) {
-  // ── New flow-based campaign ────────────────────────────────────────────────
-  if (camp.trigger) {
-    const t = camp.trigger;
 
-    // 1. Trigger type must match event
-    const typeMap = { comment: "comment", dm: "dm", story_reply: "story_reply" };
-    if (t.type && typeMap[t.type] !== eventType) return false;
+  // ── 1. Trigger type must match ─────────────────────────────────────────────
+  const campTrigger = (typeof camp.trigger === "string")
+    ? camp.trigger          // new schema: "comment"
+    : camp.trigger?.type;   // old schema fallback
 
-    // 2. Media filter (for comment triggers)
-    if (eventType === "comment" && t.mediaOption === "specific") {
-      if (!t.mediaIds?.length) return false;
-      if (!t.mediaIds.includes(mediaId)) return false;
-    }
-
-    // 3. Keyword filter
-    if (t.keywordOption === "specific") {
-      if (!t.keywords?.trim()) return false;
-      const kws = t.keywords.split(",").map(k => k.trim().toLowerCase()).filter(Boolean);
-      const text = commentText.toLowerCase();
-      return kws.some(kw => text.includes(kw));
-    }
-
-    return true; // keywordOption === "all"
+  if (campTrigger && campTrigger !== eventType) {
+    console.log(`[Webhook]   trigger mismatch: campaign wants "${campTrigger}", got "${eventType}"`);
+    return false;
   }
 
-  // ── Legacy simple campaign ─────────────────────────────────────────────────
-  if (camp.keyword && eventType === "comment") {
+  // ── 2. Media filter (only for comment triggers) ────────────────────────────
+  if (eventType === "comment" && camp.mediaScope === "specific") {
+    if (!camp.mediaId) return false;
+    if (mediaId && camp.mediaId !== mediaId) {
+      console.log(`[Webhook]   mediaId mismatch: campaign "${camp.mediaId}" vs event "${mediaId}"`);
+      return false;
+    }
+  }
+
+  // ── 3. Keyword filter ──────────────────────────────────────────────────────
+  if (camp.triggerAllMessages) {
+    // Trigger on every event matching the type
+    return true;
+  }
+
+  // New builder: keywords is an array
+  if (Array.isArray(camp.keywords) && camp.keywords.length > 0) {
+    const text = commentText.toLowerCase();
+    const matched = camp.keywords.some(kw => text.includes(kw.toLowerCase()));
+    if (!matched) {
+      console.log(`[Webhook]   keyword mismatch: "${commentText}" vs [${camp.keywords.join(", ")}]`);
+    }
+    return matched;
+  }
+
+  // Legacy: keywords stored as comma-separated string
+  if (typeof camp.keyword === "string" && camp.keyword.trim()) {
     const kws = camp.keyword.split(",").map(k => k.trim().toLowerCase());
     return kws.some(kw => commentText.toLowerCase().includes(kw));
   }
 
-  return false;
+  // Legacy: keyword (single field)
+  if (typeof camp.keywords === "string" && camp.keywords.trim()) {
+    const kws = camp.keywords.split(",").map(k => k.trim().toLowerCase());
+    return kws.some(kw => commentText.toLowerCase().includes(kw));
+  }
+
+  // No keyword filter → match everything of this trigger type
+  return true;
 }
 
+/* ────────────────────────────────────────────────────────────────────────────
+   executeGraph  — walks the node graph and fires each action node
+   Builder saves:
+     camp.nodes    = [{ id, type, position }]
+     camp.edges    = [{ source, target, sourceHandle, targetHandle }]
+     camp.nodeCfgs = { [nodeId]: { message, linkLabel, linkUrl, ... } }
+   ──────────────────────────────────────────────────────────────────────────── */
+async function executeGraph(camp, { senderId, commentText, accessToken, adminDb }) {
+  const nodes    = camp.nodes    || [];
+  const edges    = camp.edges    || [];
+  const nodeCfgs = camp.nodeCfgs || {};
+  let   dmSent   = false;
+
+  // Build adjacency map: nodeId → [targetNodeId]
+  const adj = {};
+  for (const edge of edges) {
+    if (!adj[edge.source]) adj[edge.source] = [];
+    adj[edge.source].push(edge.target);
+  }
+
+  // BFS starting from trigger node
+  const queue   = ["trigger"];
+  const visited = new Set();
+
+  while (queue.length > 0) {
+    const nodeId = queue.shift();
+    if (visited.has(nodeId)) continue;
+    visited.add(nodeId);
+
+    const node = nodes.find(n => n.id === nodeId);
+    if (!node) continue;
+
+    const cfg = nodeCfgs[nodeId] || {};
+
+    if (node.type === "messageNode") {
+      const text = cfg.message || "";
+      if (text.trim()) {
+        console.log(`[Webhook] 📨 Sending DM to ${senderId}: "${text.slice(0, 60)}..."`);
+        try {
+          await sendInstagramDM(senderId, text, accessToken);
+          dmSent = true;
+
+          // If there's a link button, send a follow-up message with the URL
+          if (cfg.linkLabel && cfg.linkUrl) {
+            const linkText = `${cfg.linkLabel}: ${cfg.linkUrl}`;
+            await sendInstagramDM(senderId, linkText, accessToken);
+          }
+        } catch (err) {
+          console.error(`[Webhook] ❌ DM failed: ${err.message}`);
+        }
+      } else {
+        console.log(`[Webhook] messageNode "${nodeId}" has no message text — skipping.`);
+      }
+
+    } else if (node.type === "followNode") {
+      // Send the follow-request lines as a single DM
+      const lines = cfg.lines || [
+        "✨ Before we go ahead",
+        "📸 Following this page = access to exclusive content!",
+        "💡 Once you follow, let me know and we'll proceed.",
+      ];
+      const text = lines.join("\n");
+      console.log(`[Webhook] 📨 Sending follow-request DM to ${senderId}`);
+      try {
+        await sendInstagramDM(senderId, text, accessToken);
+        dmSent = true;
+      } catch (err) {
+        console.error(`[Webhook] ❌ Follow DM failed: ${err.message}`);
+      }
+
+    } else if (node.type === "likeNode") {
+      // Like the comment — requires comment_id, skip for now
+      console.log(`[Webhook] ❤️ Like node (not yet implemented for comment like)`);
+    }
+
+    // Queue child nodes
+    for (const childId of (adj[nodeId] || [])) {
+      if (!visited.has(childId)) queue.push(childId);
+    }
+  }
+
+  // Legacy fallback: no nodes/edges, use replyMessage
+  if (!dmSent && camp.replyMessage) {
+    console.log(`[Webhook] Using legacy replyMessage`);
+    try {
+      await sendInstagramDM(senderId, camp.replyMessage, accessToken);
+      dmSent = true;
+    } catch (err) {
+      console.error(`[Webhook] ❌ Legacy DM failed: ${err.message}`);
+    }
+  }
+
+  return dmSent;
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Helpers
+   ──────────────────────────────────────────────────────────────────────────── */
 async function logLead(adminDb, { senderId, commentText, mediaId, camp, dmSent }) {
   await adminDb.collection("leads").add({
-    userId: senderId, commentText, mediaId,
-    campaign: camp.name || camp.keyword || "",
-    campaignId: camp.id, dmSent,
-    timestamp: new Date().toISOString(),
+    userId:     senderId,
+    commentText,
+    mediaId:    mediaId || "",
+    campaign:   camp.name || "",
+    campaignId: camp.id,
+    dmSent,
+    timestamp:  new Date().toISOString(),
   });
 }
 
 async function updateStats(adminDb, camp) {
   await adminDb.collection("campaigns").doc(camp.id).update({
-    totalDMs: (camp.totalDMs || 0) + 1,
+    totalDMs:     (camp.totalDMs || 0) + 1,
     lastTriggered: new Date().toISOString(),
   });
 }
