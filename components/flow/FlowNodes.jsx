@@ -1,0 +1,152 @@
+"use client";
+import { Handle, Position } from "@xyflow/react";
+
+const IG_ICON = (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+    <defs>
+      <linearGradient id="ig" x1="0" y1="24" x2="24" y2="0">
+        <stop offset="0%"   stopColor="#f09433"/>
+        <stop offset="25%"  stopColor="#e6683c"/>
+        <stop offset="50%"  stopColor="#dc2743"/>
+        <stop offset="75%"  stopColor="#cc2366"/>
+        <stop offset="100%" stopColor="#bc1888"/>
+      </linearGradient>
+    </defs>
+    <rect width="24" height="24" rx="6" fill="url(#ig)"/>
+    <circle cx="12" cy="12" r="4.5" stroke="white" strokeWidth="1.8" fill="none"/>
+    <circle cx="17.5" cy="6.5" r="1" fill="white"/>
+  </svg>
+);
+
+/* Shared handle styles — applied inline so they always override */
+const H_BASE = {
+  width: 16, height: 16, borderRadius: "50%",
+  border: "2.5px solid #fff",
+  cursor: "crosshair",
+  zIndex: 10,
+  transition: "transform 0.15s, box-shadow 0.15s",
+};
+const H = {
+  purple: { ...H_BASE, background: "#7c3aed", boxShadow: "0 0 0 2px rgba(124,58,237,0.4)" },
+  green:  { ...H_BASE, background: "#059669", boxShadow: "0 0 0 2px rgba(5,150,105,0.4)"  },
+  pink:   { ...H_BASE, background: "#db2777", boxShadow: "0 0 0 2px rgba(219,39,119,0.4)" },
+  red:    { ...H_BASE, background: "#dc2626", boxShadow: "0 0 0 2px rgba(220,38,38,0.4)"  },
+};
+
+/* ── Trigger Node ─────────────────────────────────────────────────────── */
+export function TriggerNode({ data, selected, isConnectable }) {
+  const ICONS  = { comment:"💬", dm:"✉️", story_reply:"📖", persistent_menu:"☰", ice_breaker:"❄️", shared_media:"🔗" };
+  const LABELS = { comment:"Comment", dm:"DM", story_reply:"Story Reply", persistent_menu:"Persistent Menu", ice_breaker:"Ice Breaker", shared_media:"Shared Media" };
+  const icon  = ICONS[data.triggerType]  || "💬";
+  const label = LABELS[data.triggerType] || "Comment";
+
+  return (
+    <div className={`fn fn-trigger${selected ? " fn-selected" : ""}`}>
+      <div className="fn-header">
+        {IG_ICON}
+        <span className="fn-platform">INSTAGRAM</span>
+        <span className="fn-title">Instagram Trigger</span>
+      </div>
+      {/* Body is the double-click target — NOT the wrapper */}
+      <div className="fn-body" onDoubleClick={data.onOpen} style={{ cursor: "default" }}>
+        <div className="fn-type-row">
+          <span className="fn-type-icon">{icon}</span>
+          <span className="fn-type-label">{label}</span>
+        </div>
+        {data.allMessages ? (
+          <div className="fn-desc">Triggers on all messages</div>
+        ) : data.keywords?.length > 0 ? (
+          <div className="fn-chips">
+            {data.keywords.map(k => <span key={k} className="fn-chip">#{k}</span>)}
+          </div>
+        ) : (
+          <div className="fn-desc fn-hint">Double-click to configure →</div>
+        )}
+        {data.mediaScope === "specific" && <div className="fn-desc">📌 Specific reel</div>}
+        {data.mediaScope === "position" && <div className="fn-desc">🔢 Every {data.mediaPosition}{data.mediaPosition===3?"rd":"th"} post</div>}
+      </div>
+      <Handle
+        type="source"
+        position={Position.Right}
+        id="out"
+        isConnectable={isConnectable}
+        style={H.purple}
+      />
+    </div>
+  );
+}
+
+/* ── Message Node ─────────────────────────────────────────────────────── */
+export function MessageNode({ data, selected, isConnectable }) {
+  return (
+    <div className={`fn fn-message${selected ? " fn-selected" : ""}`}>
+      <div className="fn-header">
+        {IG_ICON}
+        <span className="fn-platform">INSTAGRAM</span>
+        <span className="fn-title">Send Message</span>
+        <button className="fn-del" onClick={e => { e.stopPropagation(); data.onDelete(); }}>✕</button>
+      </div>
+      <div className="fn-body" onDoubleClick={data.onOpen} style={{ cursor: "default" }}>
+        {data.message
+          ? <div className="fn-msg-preview">{data.message}</div>
+          : <div className="fn-desc fn-hint">Double-click to add message…</div>
+        }
+        {data.linkLabel && (
+          <div className="fn-link-btn">
+            <span>🔗 {data.linkLabel}</span>
+          </div>
+        )}
+      </div>
+      <Handle type="target" position={Position.Left}  id="in"  isConnectable={isConnectable} style={{ ...H.green,  left:  -8 }} />
+      <Handle type="source" position={Position.Right} id="out" isConnectable={isConnectable} style={{ ...H.green,  right: -8 }} />
+    </div>
+  );
+}
+
+/* ── Follow Request Node ──────────────────────────────────────────────── */
+export function FollowNode({ data, selected, isConnectable }) {
+  const lines = data.lines || [
+    "✨ Before we go ahead",
+    "📸 Following this page = access to content I don't post anywhere else.",
+    "💡 Once you're in, let me know and we'll proceed.",
+  ];
+  return (
+    <div className={`fn fn-follow${selected ? " fn-selected" : ""}`}>
+      <div className="fn-header">
+        {IG_ICON}
+        <span className="fn-platform">INSTAGRAM</span>
+        <span className="fn-title">Follow Request</span>
+        <button className="fn-del" onClick={e => { e.stopPropagation(); data.onDelete(); }}>✕</button>
+      </div>
+      <div className="fn-body" onDoubleClick={data.onOpen} style={{ cursor: "default" }}>
+        {lines.map((l, i) => <div key={i} className="fn-follow-line">{l}</div>)}
+        <div className="fn-follow-btn">✓ {data.btnLabel || "I'm Following"}</div>
+        {/* Branch labels */}
+        <div style={{ display:"flex", justifyContent:"flex-end", gap:6, marginTop:8 }}>
+          <span style={{ fontSize:9, color:"#059669", fontWeight:700 }}>✓ Yes →</span>
+          <span style={{ fontSize:9, color:"#dc2626", fontWeight:700 }}>✗ No →</span>
+        </div>
+      </div>
+      <Handle type="target" position={Position.Left}  id="in"      isConnectable={isConnectable} style={{ ...H.pink,  left:  -8 }} />
+      <Handle type="source" position={Position.Right} id="out-yes" isConnectable={isConnectable} style={{ ...H.green, right: -8, top: "62%" }} />
+      <Handle type="source" position={Position.Right} id="out-no"  isConnectable={isConnectable} style={{ ...H.red,   right: -8, top: "80%" }} />
+    </div>
+  );
+}
+
+/* ── Like Node ────────────────────────────────────────────────────────── */
+export function LikeNode({ data, selected, isConnectable }) {
+  return (
+    <div className={`fn fn-like${selected ? " fn-selected" : ""}`}>
+      <div className="fn-header">
+        <span style={{ fontSize: 18 }}>❤️</span>
+        <span className="fn-title">Like Post</span>
+        <button className="fn-del" onClick={e => { e.stopPropagation(); data.onDelete(); }}>✕</button>
+      </div>
+      <div className="fn-body" style={{ cursor: "default" }}>
+        <div className="fn-desc">Auto-like the triggering post/comment</div>
+      </div>
+      <Handle type="target" position={Position.Left} id="in" isConnectable={isConnectable} style={{ ...H.red, left: -8 }} />
+    </div>
+  );
+}
