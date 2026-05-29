@@ -100,14 +100,45 @@ function ConnectInstagramContent() {
             </div>
           )}
 
-          {/* Error Banner */}
+          {/* Error Banner with Guided Steps */}
           {errorMsg && (
             <div style={{
-              background: "rgba(248,113,113,0.12)", border: "1px solid rgba(248,113,113,0.3)",
-              borderRadius: 12, padding: "14px 20px", marginBottom: 20,
-              color: "#f87171", fontWeight: 600, fontSize: 13, animation: "slideUp 0.3s ease"
+              background: "rgba(248,113,113,0.08)", border: "1px solid rgba(248,113,113,0.25)",
+              borderRadius: 16, padding: "20px", marginBottom: 20,
+              color: "#f87171", fontSize: 13, lineHeight: "1.6",
+              boxShadow: "0 4px 20px rgba(0,0,0,0.15)",
+              animation: "slideUp 0.3s ease"
             }}>
-              ⚠️ {errorMsg}
+              <div style={{ fontWeight: 700, fontSize: 15, marginBottom: 12, display: "flex", alignItems: "center", gap: 8 }}>
+                <span>⚠️ Connection Error Details</span>
+              </div>
+              <p style={{ margin: "0 0 16px 0", color: "#ecc9c9", fontWeight: 500 }}>
+                {errorMsg}
+              </p>
+
+              <div style={{ borderTop: "1px solid rgba(248,113,113,0.15)", paddingTop: "14px" }}>
+                <span style={{ fontWeight: 700, color: "#fff", display: "block", marginBottom: 10, fontSize: 12, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                  How to Fix This:
+                </span>
+                
+                <ol style={{ paddingLeft: 20, margin: 0, display: "flex", flexDirection: "column", gap: 10, color: "#fca5a5" }}>
+                  <li>
+                    <strong>Check App ID/Secret:</strong> Ensure you are using the specific <strong>Instagram App ID</strong> (from the <em>Instagram Login for Business</em> product settings), NOT your main Facebook App ID.
+                  </li>
+                  <li>
+                    <strong>Add the Product:</strong> In your Meta App Dashboard, click <strong>Add Product</strong> in the left sidebar and set up <strong>Instagram Login for Business</strong>.
+                  </li>
+                  <li>
+                    <strong>Register Redirect URL:</strong> Under your Instagram Login for Business settings, add:<br />
+                    <code style={{ background: "rgba(0,0,0,0.3)", padding: "2px 6px", borderRadius: 4, display: "inline-block", marginTop: 4, wordBreak: "break-all", color: "#fff" }}>
+                      https://inbox-auto-dm.vercel.app/api/auth/instagram/callback
+                    </code>
+                  </li>
+                  <li>
+                    <strong>Add Tester Account:</strong> If your app is in <em>Development Mode</em>, go to <strong>Roles &gt; App Roles</strong>, add your Instagram account as an <strong>Instagram Tester</strong>, and accept the invitation in Instagram's settings (Settings &gt; Apps and Websites &gt; Tester Invites).
+                  </li>
+                </ol>
+              </div>
             </div>
           )}
 
