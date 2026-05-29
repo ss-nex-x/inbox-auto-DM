@@ -192,36 +192,46 @@ export async function POST(req) {
 
       if (node.type === "messageNode") {
         const action = { nodeId, type: "message", text: cfg.message || "(EMPTY — no message set!)", link: cfg.linkUrl || null };
-        if (!dryRun && cfg.message?.trim() && tokenOk) {
+        if (!dryRun && (cfg.message?.trim() || (cfg.linkLabel && cfg.linkUrl)) && tokenOk) {
           try {
-            let textToSend = cfg.message;
-            let recipient = { id: effectiveSenderId };
+            const recipient = commentId ? { comment_id: commentId } : { id: effectiveSenderId };
 
-            if (!commentId && cfg.linkLabel && cfg.linkUrl) {
-              const buttonPayload = {
+            if (cfg.linkLabel && cfg.linkUrl) {
+              const cardTitle = (cfg.cardTitle || "Here is your link!").slice(0, 80);
+              const element = {
+                title: cardTitle,
+                buttons: [
+                  {
+                    type: "web_url",
+                    url: cfg.linkUrl,
+                    title: cfg.linkLabel.slice(0, 20)
+                  }
+                ]
+              };
+
+              const subtitleText = cfg.message ? cfg.message.slice(0, 80) : "";
+              if (subtitleText) {
+                element.subtitle = subtitleText;
+              }
+
+              if (cfg.cardImageUrl && cfg.cardImageUrl.trim()) {
+                element.image_url = cfg.cardImageUrl.trim();
+              }
+
+              const genericPayload = {
                 attachment: {
                   type: "template",
                   payload: {
-                    template_type: "button",
-                    text: textToSend,
-                    buttons: [
-                      {
-                        type: "web_url",
-                        url: cfg.linkUrl,
-                        title: cfg.linkLabel.slice(0, 20)
-                      }
-                    ]
+                    template_type: "generic",
+                    elements: [element]
                   }
                 }
               };
-              await sendInstagramDM(recipient, buttonPayload, accessToken);
+              await sendInstagramDM(recipient, genericPayload, accessToken);
               action.dmSent = true;
               action.linkSent = true;
             } else {
-              if (commentId && cfg.linkLabel && cfg.linkUrl) {
-                textToSend += `\n\n🔗 ${cfg.linkLabel}: ${cfg.linkUrl}`;
-              }
-              await sendInstagramDM(recipient, textToSend, accessToken);
+              await sendInstagramDM(recipient, cfg.message, accessToken);
               action.dmSent = true;
             }
           } catch (err) {

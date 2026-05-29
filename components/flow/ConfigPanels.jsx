@@ -222,6 +222,8 @@ export function TriggerPanel({ cfg, onChange, onClose }) {
 /* ── Message Node Panel ───────────────────────────────────────────────── */
 export function MessagePanel({ cfg, onChange, onClose }) {
   function set(k, v) { onChange({ ...cfg, [k]: v }); }
+  const hasButton = !!(cfg.linkLabel && cfg.linkUrl);
+
   return (
     <div className="cfg-panel">
       <div className="cfg-header">
@@ -235,20 +237,45 @@ export function MessagePanel({ cfg, onChange, onClose }) {
       <div className="cfg-body">
         <div className="form-group">
           <label className="form-label">Message Text</label>
-          <textarea className="form-textarea" rows={5} placeholder={"Hey 👋 Here's your link!\n\nhttps://yourlink.com"}
+          <textarea className="form-textarea" rows={4} placeholder={"Hey 👋 Here's your link!"}
             value={cfg.message||""} onChange={e => set("message", e.target.value)}/>
-          <div className="form-hint">Include your link directly in the message text.</div>
+          <div className="form-hint">
+            {hasButton 
+              ? "Acts as the card description / subtitle. Instagram limits this to 80 characters."
+              : "Standard text message sent directly to the user."
+            }
+          </div>
         </div>
-        <div className="cfg-section-label" style={{marginTop:16}}>Link Button (optional)</div>
+
+        <div className="cfg-section-label" style={{marginTop:16}}>Visual Card Settings (optional)</div>
+        <div className="cfg-hint" style={{marginBottom:10}}>Used only if Action Button is active below.</div>
+
+        <div className="form-group">
+          <label className="form-label">Card Title</label>
+          <input className="form-input" placeholder="e.g. Agentic AI-IHub IIT Roorkee"
+            value={cfg.cardTitle||""} onChange={e => set("cardTitle", e.target.value)}/>
+          <div className="form-hint">Bold header at the top of the card (Max 80 chars).</div>
+        </div>
+
+        <div className="form-group">
+          <label className="form-label">Card Image URL</label>
+          <input className="form-input" placeholder="https://example.com/image.jpg"
+            value={cfg.cardImageUrl||""} onChange={e => set("cardImageUrl", e.target.value)}/>
+          <div className="form-hint">URL of a public JPG/PNG image to display as card banner.</div>
+        </div>
+
+        <div className="cfg-section-label" style={{marginTop:16}}>Action Button</div>
         <div className="form-group">
           <label className="form-label">Button Label</label>
-          <input className="form-input" placeholder="e.g. Visit Website"
+          <input className="form-input" placeholder="e.g. Apply here"
             value={cfg.linkLabel||""} onChange={e => set("linkLabel", e.target.value)}/>
+          <div className="form-hint">Text shown on the button (Max 20 chars).</div>
         </div>
         <div className="form-group">
           <label className="form-label">Button URL</label>
           <input className="form-input" placeholder="https://yourlink.com"
             value={cfg.linkUrl||""} onChange={e => set("linkUrl", e.target.value)}/>
+          <div className="form-hint">Web link opened when the user clicks the button.</div>
         </div>
         <button className="cfg-next cfg-done" style={{marginTop:8}} onClick={onClose}>✓ Save</button>
       </div>

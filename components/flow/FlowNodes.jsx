@@ -87,12 +87,35 @@ export function MessageNode({ data, selected, isConnectable }) {
         <button className="fn-del" onClick={e => { e.stopPropagation(); data.onDelete(); }}>✕</button>
       </div>
       <div className="fn-body" onDoubleClick={data.onOpen} style={{ cursor: "default" }}>
+        {data.cardImageUrl && (
+          <div className="fn-card-img-preview" style={{ 
+            width: "100%", 
+            height: 70, 
+            borderRadius: 6, 
+            overflow: "hidden", 
+            marginBottom: 8, 
+            border: "1px solid #e2e8f0" 
+          }}>
+            <img src={data.cardImageUrl} alt="Card Banner" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          </div>
+        )}
+        {data.cardTitle && (
+          <div className="fn-card-title-preview" style={{ 
+            fontWeight: "700", 
+            fontSize: "11px", 
+            color: "#1e293b", 
+            marginBottom: 4,
+            lineHeight: "14px"
+          }}>
+            {data.cardTitle}
+          </div>
+        )}
         {data.message
-          ? <div className="fn-msg-preview">{data.message}</div>
+          ? <div className="fn-msg-preview" style={{ fontSize: "11px", color: "#64748b" }}>{data.message}</div>
           : <div className="fn-desc fn-hint">Double-click to add message…</div>
         }
         {data.linkLabel && (
-          <div className="fn-link-btn">
+          <div className="fn-link-btn" style={{ marginTop: 8 }}>
             <span>🔗 {data.linkLabel}</span>
           </div>
         )}

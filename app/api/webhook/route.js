@@ -256,52 +256,57 @@ async function executeGraph(camp, { senderId, commentText, accessToken, adminDb,
 
     if (node.type === "messageNode") {
       const text = cfg.message || "";
-      if (text.trim()) {
+      if (text.trim() || (cfg.linkLabel && cfg.linkUrl)) {
         try {
-          // If we have a commentId, we must use a Private Reply.
-          // Since only 1 private reply is allowed, we combine the message and the link button into a single DM.
-          let textToSend = text;
-          let recipient = { id: senderId };
+          const recipient = commentId ? { comment_id: commentId } : { id: senderId };
 
-          if (commentId) {
-            recipient = { comment_id: commentId };
-            if (cfg.linkLabel && cfg.linkUrl) {
-              textToSend += `\n\n🔗 ${cfg.linkLabel}: ${cfg.linkUrl}`;
+          if (cfg.linkLabel && cfg.linkUrl) {
+            // Send Generic Template for a rich Card UI
+            const cardTitle = (cfg.cardTitle || "Here is your link!").slice(0, 80);
+            const element = {
+              title: cardTitle,
+              buttons: [
+                {
+                  type: "web_url",
+                  url: cfg.linkUrl,
+                  title: cfg.linkLabel.slice(0, 20)
+                }
+              ]
+            };
+
+            const subtitleText = text ? text.slice(0, 80) : "";
+            if (subtitleText) {
+              element.subtitle = subtitleText;
             }
-          }
 
-          if (!commentId && cfg.linkLabel && cfg.linkUrl) {
-            // Direct DM context: Send a rich Button Template message!
-            const buttonPayload = {
+            if (cfg.cardImageUrl && cfg.cardImageUrl.trim()) {
+              element.image_url = cfg.cardImageUrl.trim();
+            }
+
+            const genericPayload = {
               attachment: {
                 type: "template",
                 payload: {
-                  template_type: "button",
-                  text: text, // Use original text without appends
-                  buttons: [
-                    {
-                      type: "web_url",
-                      url: cfg.linkUrl,
-                      title: cfg.linkLabel.slice(0, 20)
-                    }
-                  ]
+                  template_type: "generic",
+                  elements: [element]
                 }
               }
             };
-            console.log(`[Webhook] 📨 Sending Button Template DM to ${senderId}: "${text.slice(0, 60)}..."`);
-            await sendInstagramDM(recipient, buttonPayload, accessToken);
+
+            console.log(`[Webhook] 📨 Sending Generic Template DM (recipient: ${JSON.stringify(recipient)}): "${cardTitle.slice(0, 60)}..."`);
+            await sendInstagramDM(recipient, genericPayload, accessToken);
             dmSent = true;
           } else {
-            // Private reply (commentId) or no link: send text
-            console.log(`[Webhook] 📨 Sending plain text DM (recipient: ${JSON.stringify(recipient)}): "${textToSend.slice(0, 60)}..."`);
-            await sendInstagramDM(recipient, textToSend, accessToken);
+            // No link: send plain text DM
+            console.log(`[Webhook] 📨 Sending plain text DM (recipient: ${JSON.stringify(recipient)}): "${text.slice(0, 60)}..."`);
+            await sendInstagramDM(recipient, text, accessToken);
             dmSent = true;
           }
         } catch (err) {
           console.error(`[Webhook] ❌ DM failed: ${err.message}`);
         }
       } else {
-        console.log(`[Webhook] messageNode "${nodeId}" has no message text — skipping.`);
+        console.log(`[Webhook] messageNode "${nodeId}" has no text/link — skipping.`);
       }
 
     } else if (node.type === "followNode") {
