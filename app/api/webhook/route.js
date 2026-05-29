@@ -60,12 +60,14 @@ async function processChange(change) {
   let commentText = "";
   let senderId    = "";
   let mediaId     = "";
+  let commentId   = "";
 
   if (field === "comments" || field === "mentions") {
     eventType   = "comment";
     commentText = value?.text || "";
     senderId    = value?.from?.id || value?.sender?.id || "";
     mediaId     = value?.media?.id || value?.media_id || "";
+    commentId   = value?.id || "";
   } else if (field === "story_insights" || field === "story_mentions") {
     eventType   = "story_reply";
     commentText = value?.text || "";
@@ -75,7 +77,7 @@ async function processChange(change) {
   }
 
   if (!eventType || !senderId) return;
-  await runCampaigns({ eventType, commentText, senderId, mediaId });
+  await runCampaigns({ eventType, commentText, senderId, mediaId, commentId });
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -96,8 +98,8 @@ async function processMessaging(msg) {
 /* ────────────────────────────────────────────────────────────────────────────
    Core: find matching campaigns and execute their node graphs
    ──────────────────────────────────────────────────────────────────────────── */
-async function runCampaigns({ eventType, commentText, senderId, mediaId }) {
-  console.log(`[Webhook] Event: ${eventType} | sender: ${senderId} | text: "${commentText}" | mediaId: "${mediaId}"`);
+async function runCampaigns({ eventType, commentText, senderId, mediaId, commentId }) {
+  console.log(`[Webhook] Event: ${eventType} | sender: ${senderId} | text: "${commentText}" | mediaId: "${mediaId}" | commentId: "${commentId}"`);
 
   const adminDb  = getAdminDb();
 
@@ -130,7 +132,7 @@ async function runCampaigns({ eventType, commentText, senderId, mediaId }) {
     console.log(`[Webhook] ✅ Matched campaign: "${camp.name}"`);
 
     // Execute the node graph
-    const dmSent = await executeGraph(camp, { senderId, commentText, accessToken, adminDb });
+    const dmSent = await executeGraph(camp, { senderId, commentText, accessToken, adminDb, commentId });
 
     // Log lead + update stats
     await logLead(adminDb, { senderId, commentText, mediaId, camp, dmSent });
@@ -208,7 +210,7 @@ function matchCampaign(camp, { eventType, commentText, mediaId }) {
      camp.edges    = [{ source, target, sourceHandle, targetHandle }]
      camp.nodeCfgs = { [nodeId]: { message, linkLabel, linkUrl, ... } }
    ──────────────────────────────────────────────────────────────────────────── */
-async function executeGraph(camp, { senderId, commentText, accessToken, adminDb }) {
+async function executeGraph(camp, { senderId, commentText, accessToken, adminDb, commentId }) {
   const nodes    = camp.nodes    || [];
   const edges    = camp.edges    || [];
   const nodeCfgs = camp.nodeCfgs || {};
@@ -238,15 +240,27 @@ async function executeGraph(camp, { senderId, commentText, accessToken, adminDb 
     if (node.type === "messageNode") {
       const text = cfg.message || "";
       if (text.trim()) {
-        console.log(`[Webhook] 📨 Sending DM to ${senderId}: "${text.slice(0, 60)}..."`);
         try {
-          await sendInstagramDM(senderId, text, accessToken);
+          // If we have a commentId, we must use a Private Reply.
+          // Since only 1 private reply is allowed, we combine the message and the link button into a single DM.
+          let textToSend = text;
+          let recipient = { id: senderId };
+
+          if (commentId) {
+            recipient = { comment_id: commentId };
+            if (cfg.linkLabel && cfg.linkUrl) {
+              textToSend += `\n\n🔗 ${cfg.linkLabel}: ${cfg.linkUrl}`;
+            }
+          }
+
+          console.log(`[Webhook] 📨 Sending DM (recipient: ${JSON.stringify(recipient)}): "${textToSend.slice(0, 60)}..."`);
+          await sendInstagramDM(recipient, textToSend, accessToken);
           dmSent = true;
 
-          // If there's a link button, send a follow-up message with the URL
-          if (cfg.linkLabel && cfg.linkUrl) {
+          // Only send separate follow-up message if we did NOT use commentId (i.e., we are in a DM thread already)
+          if (!commentId && cfg.linkLabel && cfg.linkUrl) {
             const linkText = `${cfg.linkLabel}: ${cfg.linkUrl}`;
-            await sendInstagramDM(senderId, linkText, accessToken);
+            await sendInstagramDM({ id: senderId }, linkText, accessToken);
           }
         } catch (err) {
           console.error(`[Webhook] ❌ DM failed: ${err.message}`);
@@ -263,17 +277,18 @@ async function executeGraph(camp, { senderId, commentText, accessToken, adminDb 
         "💡 Once you follow, let me know and we'll proceed.",
       ];
       const text = lines.join("\n");
-      console.log(`[Webhook] 📨 Sending follow-request DM to ${senderId}`);
+      const recipient = commentId ? { comment_id: commentId } : { id: senderId };
+      console.log(`[Webhook] 📨 Sending follow-request DM (recipient: ${JSON.stringify(recipient)})`);
       try {
-        await sendInstagramDM(senderId, text, accessToken);
+        await sendInstagramDM(recipient, text, accessToken);
         dmSent = true;
       } catch (err) {
         console.error(`[Webhook] ❌ Follow DM failed: ${err.message}`);
       }
 
     } else if (node.type === "likeNode") {
-      // Like the comment — requires comment_id, skip for now
-      console.log(`[Webhook] ❤️ Like node (not yet implemented for comment like)`);
+      // Like the comment — not supported by official Instagram Graph API
+      console.log(`[Webhook] ❤️ Like node (not supported by Instagram API for comment like)`);
     }
 
     // Queue child nodes
@@ -286,7 +301,8 @@ async function executeGraph(camp, { senderId, commentText, accessToken, adminDb 
   if (!dmSent && camp.replyMessage) {
     console.log(`[Webhook] Using legacy replyMessage`);
     try {
-      await sendInstagramDM(senderId, camp.replyMessage, accessToken);
+      const recipient = commentId ? { comment_id: commentId } : { id: senderId };
+      await sendInstagramDM(recipient, camp.replyMessage, accessToken);
       dmSent = true;
     } catch (err) {
       console.error(`[Webhook] ❌ Legacy DM failed: ${err.message}`);

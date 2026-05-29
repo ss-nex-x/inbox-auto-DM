@@ -12,6 +12,7 @@ const nextConfig = {
     remotePatterns: [
       { protocol: "https", hostname: "scontent.cdninstagram.com" },
       { protocol: "https", hostname: "graph.facebook.com" },
+      { protocol: "https", hostname: "graph.instagram.com" },
     ],
   },
 

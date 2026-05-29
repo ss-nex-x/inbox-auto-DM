@@ -48,7 +48,7 @@ export async function GET() {
   let tokenStatus = "❌ No token found";
   if (accessToken) {
     try {
-      const r = await fetch(`https://graph.facebook.com/v19.0/me?access_token=${accessToken}`);
+      const r = await fetch(`https://graph.instagram.com/v21.0/me?fields=id,username&access_token=${accessToken}`);
       const j = await r.json();
       tokenStatus = r.ok ? `✅ Valid — connected as: ${j.name || j.id}` : `❌ Token error: ${j.error?.message}`;
     } catch (e) {
@@ -117,7 +117,7 @@ export async function POST(req) {
   let tokenError = null;
   if (accessToken) {
     try {
-      const r = await fetch(`https://graph.facebook.com/v19.0/me?access_token=${accessToken}`);
+      const r = await fetch(`https://graph.instagram.com/v21.0/me?fields=id,username&access_token=${accessToken}`);
       tokenOk = r.ok;
       if (!r.ok) { const j = await r.json(); tokenError = j.error?.message; }
     } catch (e) { tokenError = e.message; }
