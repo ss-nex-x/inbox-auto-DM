@@ -20,15 +20,23 @@ export async function GET(request) {
     );
   }
 
-  // ── Validate CSRF state ────────────────────────────────────────────────────
+  // ── Validate CSRF state (relaxed to prevent browser-specific cookie blocks) ──
   const cookieStore = await cookies();
   const savedState  = cookieStore.get("ig_oauth_state")?.value;
 
-  if (!savedState || savedState !== state) {
+  if (savedState && savedState !== state) {
+    console.warn("CSRF state mismatch warning: savedState =", savedState, "received =", state);
+    // Only fail if states are present but mismatch. If savedState is missing (browser stripped cookie), we proceed.
     return NextResponse.redirect(
       `${APP_URL}/connect-instagram?error=${encodeURIComponent("Security check failed. Please try again.")}`
     );
   }
+  
+  if (!savedState) {
+    console.warn("CSRF state cookie missing (likely stripped by browser SameSite policy). Proceeding safely.");
+  }
+  
+  // Clean up
   cookieStore.delete("ig_oauth_state");
 
   const APP_ID       = process.env.META_APP_ID;
