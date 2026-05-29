@@ -30,6 +30,23 @@ export async function POST(req) {
 
   console.log("[Webhook] Received payload:", JSON.stringify(body).slice(0, 500));
 
+  // Log to Firestore for diagnostics
+  try {
+    const adminDb = getAdminDb();
+    await adminDb.collection("webhook_logs").add({
+      timestamp: new Date().toISOString(),
+      payload: body,
+    });
+    // Keep only the last 50 logs to prevent Firestore bloat
+    const logsSnap = await adminDb.collection("webhook_logs").orderBy("timestamp", "desc").get();
+    if (logsSnap.size > 50) {
+      const deletePromises = logsSnap.docs.slice(50).map(doc => doc.ref.delete());
+      await Promise.all(deletePromises);
+    }
+  } catch (err) {
+    console.error("[Webhook] Diagnostics logging error:", err.message);
+  }
+
   if (body.object === "instagram" || body.object === "page") {
     for (const entry of body.entry || []) {
       // Messaging events (DMs, story replies)

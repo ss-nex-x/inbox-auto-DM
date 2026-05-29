@@ -43,6 +43,22 @@ export async function GET() {
   const today = new Date().toISOString().slice(0, 10);
   const todayLeads = leadsSnap.docs.filter(d => d.data().timestamp?.startsWith(today));
 
+  // Load latest 15 webhook logs for diagnostics
+  let webhookLogs = [];
+  try {
+    const logsSnap = await adminDb.collection("webhook_logs").orderBy("timestamp", "desc").limit(15).get();
+    webhookLogs = logsSnap.docs.map(doc => {
+      const data = doc.data();
+      return {
+        id: doc.id,
+        timestamp: data.timestamp,
+        payload: data.payload,
+      };
+    });
+  } catch (err) {
+    webhookLogs = [`Error fetching logs: ${err.message}`];
+  }
+
   // Token check
   const accessToken = settings.igAccessToken || process.env.INSTAGRAM_TOKEN;
   let tokenStatus = "❌ No token found";
@@ -50,7 +66,7 @@ export async function GET() {
     try {
       const r = await fetch(`https://graph.instagram.com/v21.0/me?fields=id,username&access_token=${accessToken}`);
       const j = await r.json();
-      tokenStatus = r.ok ? `✅ Valid — connected as: ${j.name || j.id}` : `❌ Token error: ${j.error?.message}`;
+      tokenStatus = r.ok ? `✅ Valid — connected as: ${j.name || j.id || j.username}` : `❌ Token error: ${j.error?.message}`;
     } catch (e) {
       tokenStatus = `❌ Token check failed: ${e.message}`;
     }
@@ -75,6 +91,7 @@ export async function GET() {
       total: leadsSnap.size,
       today: todayLeads.length,
     },
+    webhookLogs,
   });
 }
 
