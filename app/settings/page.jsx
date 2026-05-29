@@ -1,12 +1,28 @@
 "use client";
 export const dynamic = "force-dynamic";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { getFirebase } from "@/lib/firebase";
 import Sidebar from "@/components/Sidebar";
 
+// Wrap in Suspense — required by Next.js when using useSearchParams()
 export default function SettingsPage() {
+  return (
+    <Suspense fallback={
+      <div className="app-shell">
+        <Sidebar />
+        <main className="page-content" style={{ display:"flex", alignItems:"center", justifyContent:"center" }}>
+          <span className="spinner" />
+        </main>
+      </div>
+    }>
+      <SettingsContent />
+    </Suspense>
+  );
+}
+
+function SettingsContent() {
   const searchParams = useSearchParams();
   const [settings, setSettings] = useState({ instagramToken: "", verifyToken: "", pageId: "" });
   const [account,  setAccount]  = useState(null);
