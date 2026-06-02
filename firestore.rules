@@ -1,19 +1,21 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Campaigns: anyone authenticated can read/write (dashboard users)
+    // Campaigns: restricted to authenticated owner
     match /campaigns/{id} {
-      allow read, write: if true; // Tighten this with Auth when ready
+      allow create: if request.auth != null && request.resource.data.ownerId == request.auth.uid;
+      allow read, update, delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
     }
 
-    // Leads: same as above
+    // Leads: restricted to authenticated owner
     match /leads/{id} {
-      allow read, write: if true;
+      allow create: if request.auth != null && request.resource.data.ownerId == request.auth.uid;
+      allow read, update, delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
     }
 
-    // Settings: same
-    match /settings/{id} {
-      allow read, write: if true;
+    // Settings: restricted to the user document itself
+    match /settings/{userId} {
+      allow read, write: if request.auth != null && request.auth.uid == userId;
     }
   }
 }

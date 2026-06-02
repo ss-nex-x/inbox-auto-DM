@@ -4,8 +4,10 @@ export const dynamic = "force-dynamic";
 import { useEffect, useState } from "react";
 import { getFirebase } from "@/lib/firebase";
 import Sidebar from "@/components/Sidebar";
+import { useAuth } from "@/components/AuthGuard";
 
 export default function Dashboard() {
+  const { user } = useAuth();
   const [stats, setStats]           = useState({ totalDMs: 0, activeCampaigns: 0, totalLeads: 0, todayDMs: 0 });
   const [recentLeads, setRecentLeads] = useState([]);
   const [loading, setLoading]       = useState(true);
@@ -13,6 +15,8 @@ export default function Dashboard() {
   const [igLoading, setIgLoading]   = useState(true);
 
   useEffect(() => {
+    if (!user) return;
+
     let unsubLeads    = () => {};
     let unsubAllLeads = () => {};
     let unsubCamp     = () => {};
@@ -21,22 +25,31 @@ export default function Dashboard() {
       if (!db) { setIgLoading(false); return; }
 
       import("firebase/firestore").then(
-        ({ collection, onSnapshot, query, orderBy, limit, doc, getDoc }) => {
-          // Fetch IG account status
-          getDoc(doc(db, "settings", "main")).then((d) => {
+        ({ collection, onSnapshot, query, where, orderBy, limit, doc, getDoc }) => {
+          // Fetch IG account status (scoped to user.uid)
+          getDoc(doc(db, "settings", user.uid)).then((d) => {
             if (d.exists() && d.data().igUsername) setIgAccount(d.data());
             setIgLoading(false);
           });
 
           // ── Recent 8 leads for the table display ──────────────────────────
-          const leadsQ = query(collection(db, "leads"), orderBy("timestamp", "desc"), limit(8));
+          const leadsQ = query(
+            collection(db, "leads"),
+            where("ownerId", "==", user.uid),
+            orderBy("timestamp", "desc"),
+            limit(8)
+          );
           unsubLeads = onSnapshot(leadsQ, (snap) => {
             setRecentLeads(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
             setLoading(false);
           });
 
           // ── ALL leads — for correct totalLeads + todayDMs counts ──────────
-          const allLeadsQ = query(collection(db, "leads"), orderBy("timestamp", "desc"));
+          const allLeadsQ = query(
+            collection(db, "leads"),
+            where("ownerId", "==", user.uid),
+            orderBy("timestamp", "desc")
+          );
           unsubAllLeads = onSnapshot(allLeadsQ, (snap) => {
             const all   = snap.docs.map((d) => d.data());
             const today = new Date().toISOString().slice(0, 10);
@@ -47,7 +60,10 @@ export default function Dashboard() {
           });
 
           // ── Campaigns stats ───────────────────────────────────────────────
-          const campQ = query(collection(db, "campaigns"));
+          const campQ = query(
+            collection(db, "campaigns"),
+            where("ownerId", "==", user.uid)
+          );
           unsubCamp = onSnapshot(campQ, (snap) => {
             const active = snap.docs.filter((d) => d.data().active).length;
             const total  = snap.docs.reduce((acc, d) => acc + (d.data().totalDMs || 0), 0);
@@ -58,7 +74,7 @@ export default function Dashboard() {
     });
 
     return () => { unsubLeads(); unsubAllLeads(); unsubCamp(); };
-  }, []);
+  }, [user]);
 
   const STATS = [
     { label: "Total DMs Sent",    value: stats.totalDMs,        icon: "💬", color: "purple" },

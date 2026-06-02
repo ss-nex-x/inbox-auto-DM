@@ -6,7 +6,10 @@ import crypto           from "crypto";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request) {
+  const { searchParams } = new URL(request.url);
+  const userId = searchParams.get("userId") || "main";
+
   const APP_ID       = process.env.META_APP_ID;
   const APP_URL      = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
   const REDIRECT_URI = `${APP_URL}/api/auth/instagram/callback`;
@@ -23,8 +26,9 @@ export async function GET() {
     );
   }
 
-  // Generate CSRF state token
-  const state = crypto.randomBytes(16).toString("hex");
+  // Generate CSRF state token and include userId to flow back in the redirect callback
+  const randomBytes = crypto.randomBytes(16).toString("hex");
+  const state = `${userId}:${randomBytes}`;
 
   const cookieStore = await cookies();
   cookieStore.set("ig_oauth_state", state, {

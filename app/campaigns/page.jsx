@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import { getFirebase } from "@/lib/firebase";
 import Sidebar from "@/components/Sidebar";
 
+import { useAuth } from "@/components/AuthGuard";
+
 const TRIGGER_LABELS = {
   comment:         { label:"Comment",        color:"#8352fd", bg:"rgba(131,82,253,0.15)"  },
   dm:              { label:"DM",             color:"#22d3a5", bg:"rgba(34,211,165,0.12)"  },
@@ -17,15 +19,21 @@ const TRIGGER_LABELS = {
 
 export default function CampaignsPage() {
   const router = useRouter();
+  const { user } = useAuth();
   const [campaigns, setCampaigns] = useState([]);
   const [loading,   setLoading]   = useState(true);
 
   useEffect(() => {
+    if (!user) return;
     let unsub = () => {};
     getFirebase().then(({ db }) => {
       if (!db) return;
-      import("firebase/firestore").then(({ collection, onSnapshot, query, orderBy }) => {
-        const q = query(collection(db, "campaigns"), orderBy("createdAt", "desc"));
+      import("firebase/firestore").then(({ collection, onSnapshot, query, where, orderBy }) => {
+        const q = query(
+          collection(db, "campaigns"),
+          where("ownerId", "==", user.uid),
+          orderBy("createdAt", "desc")
+        );
         unsub = onSnapshot(q, (snap) => {
           setCampaigns(snap.docs.map(d => ({ id: d.id, ...d.data() })));
           setLoading(false);
@@ -33,7 +41,7 @@ export default function CampaignsPage() {
       });
     });
     return () => unsub();
-  }, []);
+  }, [user]);
 
   async function toggleActive(camp, e) {
     e.stopPropagation();

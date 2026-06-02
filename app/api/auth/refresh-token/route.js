@@ -8,23 +8,30 @@ import { getAdminDb } from "@/lib/firebaseAdmin";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
-  const adminDb = getAdminDb();
-  const settingsDoc = await adminDb.collection("settings").doc("main").get();
-  const settings = settingsDoc.data() || {};
-
-  const currentToken = settings.igAccessToken;
-  const APP_SECRET = process.env.META_APP_SECRET;
-
-  if (!currentToken) {
-    return NextResponse.json({ error: "No token stored. Please reconnect Instagram." }, { status: 400 });
-  }
-
-  if (!APP_SECRET) {
-    return NextResponse.json({ error: "META_APP_SECRET not set in .env.local" }, { status: 500 });
-  }
-
+export async function GET(req) {
   try {
+    const { searchParams } = new URL(req.url);
+    const userId = searchParams.get("userId");
+
+    if (!userId) {
+      return NextResponse.json({ error: "Missing userId parameter" }, { status: 400 });
+    }
+
+    const adminDb = getAdminDb();
+    const settingsDoc = await adminDb.collection("settings").doc(userId).get();
+    const settings = settingsDoc.data() || {};
+
+    const currentToken = settings.igAccessToken;
+    const APP_SECRET = process.env.META_APP_SECRET;
+
+    if (!currentToken) {
+      return NextResponse.json({ error: "No token stored. Please reconnect Instagram." }, { status: 400 });
+    }
+
+    if (!APP_SECRET) {
+      return NextResponse.json({ error: "META_APP_SECRET not set in .env.local" }, { status: 500 });
+    }
+
     // Attempt to refresh the long-lived token
     const res = await fetch(
       `https://graph.instagram.com/refresh_access_token` +
@@ -48,7 +55,7 @@ export async function GET() {
     const expiresIn = data.expires_in; // seconds
 
     // Save new token
-    await adminDb.collection("settings").doc("main").set({
+    await adminDb.collection("settings").doc(userId).set({
       igAccessToken: newToken,
       igTokenRefreshedAt: new Date().toISOString(),
       igTokenExpiresAt: new Date(Date.now() + expiresIn * 1000).toISOString(),

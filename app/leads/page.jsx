@@ -4,27 +4,37 @@ export const dynamic = "force-dynamic";
 import { useEffect, useState } from "react";
 import { getFirebase } from "@/lib/firebase";
 import Sidebar from "@/components/Sidebar";
+import { useAuth } from "@/components/AuthGuard";
 
 export default function LeadsPage() {
+  const { user } = useAuth();
   const [leads,   setLeads]   = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter,  setFilter]  = useState("all");
   const [search,  setSearch]  = useState("");
 
   useEffect(() => {
+    if (!user) return;
     let unsub = () => {};
     getFirebase().then(({ db }) => {
       if (!db) return;
-      import("firebase/firestore").then(({ collection, onSnapshot, query, orderBy }) => {
-        const q = query(collection(db, "leads"), orderBy("timestamp", "desc"));
+      import("firebase/firestore").then(({ collection, onSnapshot, query, orderBy, where }) => {
+        const q = query(
+          collection(db, "leads"),
+          where("ownerId", "==", user.uid),
+          orderBy("timestamp", "desc")
+        );
         unsub = onSnapshot(q, (snap) => {
           setLeads(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+          setLoading(false);
+        }, (err) => {
+          console.error("Error fetching leads:", err);
           setLoading(false);
         });
       });
     });
     return () => unsub();
-  }, []);
+  }, [user]);
 
   async function deleteLead(id) {
     const { db } = await getFirebase();

@@ -104,12 +104,24 @@ async function processMessaging(msg) {
   // Ignore echo messages (sent by the page itself)
   if (msg.message?.is_echo) return;
 
-  const senderId    = msg.sender?.id || "";
-  const commentText = msg.message?.text || "";
-  const eventType   = "dm";
-
+  const senderId = msg.sender?.id || "";
   if (!senderId) return;
-  await runCampaigns({ eventType, commentText, senderId, mediaId: "" });
+
+  if (msg.postback) {
+    const payload = msg.postback.payload || "";
+    console.log(`[Webhook] Postback received: payload="${payload}" title="${msg.postback.title}"`);
+    
+    let eventType = "persistent_menu";
+    if (payload.startsWith("ICE_BREAKER_")) {
+      eventType = "ice_breaker";
+    }
+    
+    await runCampaigns({ eventType, commentText: payload, senderId, mediaId: "" });
+  } else {
+    const commentText = msg.message?.text || "";
+    const eventType   = "dm";
+    await runCampaigns({ eventType, commentText, senderId, mediaId: "" });
+  }
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -129,15 +141,6 @@ async function runCampaigns({ eventType, commentText, senderId, mediaId, comment
     return;
   }
 
-  // Get IG access token from settings
-  const settingsDoc = await adminDb.collection("settings").doc("main").get();
-  const accessToken = settingsDoc.data()?.igAccessToken || process.env.INSTAGRAM_TOKEN;
-
-  if (!accessToken) {
-    console.error("[Webhook] ❌ No access token found in settings or env.");
-    return;
-  }
-
   for (const camp of campaigns) {
     console.log(`[Webhook] Checking campaign: "${camp.name}" (id: ${camp.id})`);
     const matched = matchCampaign(camp, { eventType, commentText, mediaId });
@@ -147,6 +150,27 @@ async function runCampaigns({ eventType, commentText, senderId, mediaId, comment
     }
 
     console.log(`[Webhook] ✅ Matched campaign: "${camp.name}"`);
+
+    // Fetch the correct access token for this campaign's owner
+    const ownerId = camp.ownerId;
+    let accessToken = process.env.INSTAGRAM_TOKEN;
+    if (ownerId) {
+      const settingsDoc = await adminDb.collection("settings").doc(ownerId).get();
+      if (settingsDoc.exists) {
+        accessToken = settingsDoc.data()?.igAccessToken || accessToken;
+      }
+    } else {
+      // Legacy fallback
+      const settingsDoc = await adminDb.collection("settings").doc("main").get();
+      if (settingsDoc.exists) {
+        accessToken = settingsDoc.data()?.igAccessToken || accessToken;
+      }
+    }
+
+    if (!accessToken) {
+      console.error(`[Webhook] ❌ No access token found for campaign owner: ${ownerId || "legacy"}`);
+      continue;
+    }
 
     // Execute the node graph
     const dmSent = await executeGraph(camp, { senderId, commentText, accessToken, adminDb, commentId });
@@ -177,6 +201,23 @@ function matchCampaign(camp, { eventType, commentText, mediaId }) {
   if (campTrigger && campTrigger !== eventType) {
     console.log(`[Webhook]   trigger mismatch: campaign wants "${campTrigger}", got "${eventType}"`);
     return false;
+  }
+
+  // ── 1b. Persistent Menu / Ice Breaker exact payload matching ───────────────
+  if (eventType === "persistent_menu") {
+    const isMatch = commentText === `PERSISTENT_MENU_${camp.id}`;
+    if (!isMatch) {
+      console.log(`[Webhook]   persistent_menu mismatch: campaign is "${camp.id}", clicked payload was "${commentText}"`);
+    }
+    return isMatch;
+  }
+
+  if (eventType === "ice_breaker") {
+    const isMatch = commentText === `ICE_BREAKER_${camp.id}`;
+    if (!isMatch) {
+      console.log(`[Webhook]   ice_breaker mismatch: campaign is "${camp.id}", clicked payload was "${commentText}"`);
+    }
+    return isMatch;
   }
 
   // ── 2. Media filter (only for comment triggers) ────────────────────────────
@@ -362,6 +403,7 @@ async function logLead(adminDb, { senderId, commentText, mediaId, camp, dmSent }
     mediaId:    mediaId || "",
     campaign:   camp.name || "",
     campaignId: camp.id,
+    ownerId:    camp.ownerId || "",
     dmSent,
     timestamp:  new Date().toISOString(),
   });

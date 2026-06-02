@@ -5,10 +5,17 @@ import { getAdminDb } from "@/lib/firebaseAdmin";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req) {
   try {
+    const { searchParams } = new URL(req.url);
+    const userId = searchParams.get("userId");
+
+    if (!userId) {
+      return NextResponse.json({ media: [], error: "Missing userId parameter" }, { status: 400 });
+    }
+
     const adminDb = getAdminDb();
-    const snap = await adminDb.collection("settings").doc("main").get();
+    const snap = await adminDb.collection("settings").doc(userId).get();
     const { igAccessToken, igUserId } = snap.data() || {};
 
     if (!igAccessToken || !igUserId) {

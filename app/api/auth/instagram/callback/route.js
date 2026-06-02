@@ -9,9 +9,13 @@ export const dynamic = "force-dynamic";
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const code  = searchParams.get("code");
-  const state = searchParams.get("state");
+  const state = searchParams.get("state") || "";
   const error = searchParams.get("error");
   const APP_URL = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+
+  // Extract userId from state (format: userId:randomBytes)
+  const parts = state.split(":");
+  const userId = parts[0] || "main";
 
   // ── User denied permission ─────────────────────────────────────────────────
   if (error) {
@@ -110,7 +114,7 @@ export async function GET(request) {
 
     const db = admin.default.firestore(firebaseApp);
 
-    await db.collection("settings").doc("main").set({
+    await db.collection("settings").doc(userId).set({
       igAccessToken:  accessToken,
       igUserId:       profile.id     || String(igUserIdRaw || ""),
       igUsername:     profile.username     || "",

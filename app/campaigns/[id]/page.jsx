@@ -14,6 +14,7 @@ import "@xyflow/react/dist/style.css";
 import { TriggerNode, MessageNode, FollowNode, LikeNode } from "@/components/flow/FlowNodes";
 import { TriggerPanel, MessagePanel, FollowPanel } from "@/components/flow/ConfigPanels";
 import { getFirebase } from "@/lib/firebase";
+import { useAuth } from "@/components/AuthGuard";
 
 /* ─── node type registry (stable ref outside component) ──────────────── */
 const NODE_TYPES = {
@@ -44,6 +45,7 @@ function BuilderInner() {
   const { id }   = useParams();
   const router   = useRouter();
   const rfInstance = useReactFlow();
+  const { user } = useAuth();
   const isNew    = id === "new";
 
   const [campName, setCampName] = useState("Untitled");
@@ -104,12 +106,16 @@ function BuilderInner() {
 
   /* ── load existing campaign ───────────────────────────────────────── */
   useEffect(() => {
-    if (isNew) return;
+    if (isNew || !user) return;
     getFirebase().then(async ({ db }) => {
       const { doc, getDoc } = await import("firebase/firestore");
       const snap = await getDoc(doc(db, "campaigns", id));
       if (snap.exists()) {
         const d = snap.data();
+        if ((d.ownerId && d.ownerId !== user.uid) || (d.userId && d.userId !== user.uid)) {
+          router.replace("/campaigns");
+          return;
+        }
         setCampName(d.name || "Untitled");
         setIsActive(d.active ?? true);
 
@@ -139,7 +145,7 @@ function BuilderInner() {
       }
       setLoading(false);
     });
-  }, [id]); // eslint-disable-line
+  }, [id, user]); // eslint-disable-line
 
   /* ── keep trigger node in sync when trigCfg changes ──────────────── */
   useEffect(() => {
@@ -240,6 +246,7 @@ function BuilderInner() {
 
   /* ── save ────────────────────────────────────────────────────────── */
   async function save() {
+    if (!user) return;
     setSaving(true);
     try {
       const { db } = await getFirebase();
@@ -248,6 +255,8 @@ function BuilderInner() {
       const { collection, addDoc, doc, updateDoc } = await import("firebase/firestore");
       const stripped = nodes.map(n => ({ id: n.id, type: n.type, position: n.position }));
       const payload = {
+        ownerId: user.uid,
+        userId: user.uid,
         name: campName.trim() || "Untitled",
         active: isActive,
         trigger: trigCfg.triggerType,

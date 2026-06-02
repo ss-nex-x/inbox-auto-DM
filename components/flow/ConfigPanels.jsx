@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
+import { useAuth } from "@/components/AuthGuard";
 
 const TRIGGER_TYPES = [
   { id:"comment",         icon:"💬", label:"Comment",        desc:"Trigger when someone comments on your post/reel" },
@@ -324,13 +325,15 @@ export function FollowPanel({ cfg, onChange, onClose }) {
 
 /* ── Reel Picker ──────────────────────────────────────────────────────────── */
 function ReelPicker({ selectedId, onSelect }) {
+  const { user } = useAuth();
   const [media,   setMedia]   = useState([]);
   const [loading, setLoading] = useState(true);
   const [error,   setError]   = useState("");
 
   useEffect(() => {
+    if (!user) return;
     setLoading(true);
-    fetch("/api/instagram/media")
+    fetch(`/api/instagram/media?userId=${user.uid}`)
       .then(r => r.json())
       .then(d => {
         if (d.error) { setError(d.error); setMedia([]); }
@@ -338,7 +341,7 @@ function ReelPicker({ selectedId, onSelect }) {
       })
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
-  }, []);
+  }, [user]);
 
   if (loading) return (
     <div className="reel-picker-loading">

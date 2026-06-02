@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { getFirebase } from "@/lib/firebase";
 import Sidebar from "@/components/Sidebar";
+import { useAuth } from "@/components/AuthGuard";
 
 // Wrap in Suspense — required by Next.js when using useSearchParams()
 export default function SettingsPage() {
@@ -23,6 +24,7 @@ export default function SettingsPage() {
 }
 
 function SettingsContent() {
+  const { user } = useAuth();
   const searchParams = useSearchParams();
   const [settings, setSettings] = useState({ instagramToken: "", verifyToken: "", pageId: "" });
   const [account,  setAccount]  = useState(null);
@@ -37,10 +39,12 @@ function SettingsContent() {
       setSuccessMsg("🎉 Instagram account connected successfully!");
     }
 
+    if (!user) return;
+
     getFirebase().then(({ db }) => {
       if (!db) { setLoading(false); return; }
       import("firebase/firestore").then(({ doc, getDoc }) => {
-        getDoc(doc(db, "settings", "main")).then((d) => {
+        getDoc(doc(db, "settings", user.uid)).then((d) => {
           if (d.exists()) {
             const data = d.data();
             setSettings((s) => ({ ...s, ...data }));
@@ -50,15 +54,16 @@ function SettingsContent() {
         });
       });
     });
-  }, [searchParams]);
+  }, [searchParams, user]);
 
   async function saveSettings(e) {
     e.preventDefault();
+    if (!user) return;
     setSaving(true);
     const { db } = await getFirebase();
     const { doc, setDoc } = await import("firebase/firestore");
     try {
-      await setDoc(doc(db, "settings", "main"), settings, { merge: true });
+      await setDoc(doc(db, "settings", user.uid), settings, { merge: true });
       setSaved(true);
       setTimeout(() => setSaved(false), 3000);
     } catch (err) { alert("Error: " + err.message); }
@@ -67,9 +72,10 @@ function SettingsContent() {
 
   async function handleDisconnect() {
     if (!confirm("Disconnect your Instagram account? Automation will stop.")) return;
+    if (!user) return;
     const { db } = await getFirebase();
     const { doc, setDoc } = await import("firebase/firestore");
-    await setDoc(doc(db, "settings", "main"), {
+    await setDoc(doc(db, "settings", user.uid), {
       igAccessToken: null, igUserId: null, igUsername: null,
       igProfilePic: null,  igConnectedAt: null,
     }, { merge: true });
@@ -253,8 +259,315 @@ function SettingsContent() {
           {/* ── Fix Token Card ────────────────────────────────────────────── */}
           <FixTokenCard />
 
+          {/* ── Persistent Menu ───────────────────────────────────────────── */}
+          <PersistentMenuCard />
+
         </div>
       </main>
+    </div>
+  );
+}
+
+function PersistentMenuCard() {
+  const { user } = useAuth();
+  const [callToActions, setCallToActions] = useState([]);
+  const [campaigns, setCampaigns] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [syncing, setSyncing] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [successMsg, setSuccessMsg] = useState("");
+
+  // 1. Fetch campaigns from Firestore (scoped to user.uid)
+  useEffect(() => {
+    if (!user) return;
+    let unsub = () => {};
+    getFirebase().then(({ db }) => {
+      if (!db) return;
+      import("firebase/firestore").then(({ collection, onSnapshot, query, orderBy, where }) => {
+        const q = query(
+          collection(db, "campaigns"),
+          where("ownerId", "==", user.uid),
+          orderBy("createdAt", "desc")
+        );
+        unsub = onSnapshot(q, (snap) => {
+          setCampaigns(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+        });
+      });
+    });
+    return () => unsub();
+  }, [user]);
+
+  // 2. Fetch current persistent menu setting from API
+  useEffect(() => {
+    if (!user) return;
+    setLoading(true);
+    fetch(`/api/settings/persistent-menu?userId=${user.uid}`)
+      .then(res => res.json())
+      .then(data => {
+        if (data.call_to_actions) {
+          setCallToActions(data.call_to_actions);
+        }
+        setLoading(false);
+      })
+      .catch(err => {
+        console.error(err);
+        setLoading(false);
+      });
+  }, [user]);
+
+  // 3. Handlers
+  function handleAddItem() {
+    if (callToActions.length >= 10) return;
+    setCallToActions([
+      ...callToActions,
+      { title: "", type: "postback", payload: "" }
+    ]);
+  }
+
+  function handleRemoveItem(index) {
+    const updated = [...callToActions];
+    updated.splice(index, 1);
+    setCallToActions(updated);
+  }
+
+  function handleChangeItem(index, key, value) {
+    const updated = [...callToActions];
+    updated[index] = { ...updated[index], [key]: value };
+
+    // Automatically set default empty field if switching type
+    if (key === "type") {
+      if (value === "postback") {
+        delete updated[index].url;
+        updated[index].payload = "";
+      } else if (value === "web_url") {
+        delete updated[index].payload;
+        updated[index].url = "";
+      }
+    }
+
+    setCallToActions(updated);
+  }
+
+  function handleMoveUp(index) {
+    if (index === 0) return;
+    const updated = [...callToActions];
+    const temp = updated[index];
+    updated[index] = updated[index - 1];
+    updated[index - 1] = temp;
+    setCallToActions(updated);
+  }
+
+  function handleMoveDown(index) {
+    if (index === callToActions.length - 1) return;
+    const updated = [...callToActions];
+    const temp = updated[index];
+    updated[index] = updated[index + 1];
+    updated[index + 1] = temp;
+    setCallToActions(updated);
+  }
+
+  async function handleSync() {
+    if (!user) return;
+    setSyncing(true);
+    setErrorMsg("");
+    setSuccessMsg("");
+    try {
+      const res = await fetch(`/api/settings/persistent-menu?userId=${user.uid}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ call_to_actions: callToActions })
+      });
+      const data = await res.json();
+      if (!res.ok || data.error) {
+        setErrorMsg(data.error || "Failed to sync persistent menu.");
+      } else {
+        setSuccessMsg("🎉 Persistent Menu successfully synced and active on Instagram!");
+        setTimeout(() => setSuccessMsg(""), 5000);
+      }
+    } catch (err) {
+      setErrorMsg(err.message || "An unexpected error occurred.");
+    }
+    setSyncing(false);
+  }
+
+  return (
+    <div className="card" style={{ position: "relative" }}>
+      <div style={{ fontWeight: 700, marginBottom: 10, fontSize: 15, display: "flex", alignItems: "center", gap: 8 }}>
+        <span>📋</span> Persistent Menu
+      </div>
+      <p style={{ color: "var(--text-secondary)", fontSize: 13, marginBottom: 16 }}>
+        Give users quick access to standard actions and links next to the composer text field.
+        You can configure up to <strong>10 menu items</strong>.
+      </p>
+
+      {loading ? (
+        <div style={{ display: "flex", justifyContent: "center", padding: "20px 0" }}>
+          <span className="spinner" />
+        </div>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {callToActions.length === 0 ? (
+            <div style={{
+              textAlign: "center", padding: "24px", background: "rgba(0,0,0,0.1)",
+              borderRadius: "var(--radius-md)", border: "1px dashed var(--border-subtle)",
+              color: "var(--text-muted)"
+            }}>
+              No menu items configured. Click the button below to add one.
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+              {callToActions.map((item, idx) => (
+                <div key={idx} style={{
+                  background: "rgba(0,0,0,0.15)", border: "1px solid var(--border)",
+                  borderRadius: "var(--radius-md)", padding: 14, display: "flex",
+                  flexDirection: "column", gap: 10, position: "relative"
+                }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: "var(--accent)" }}>
+                      Menu Item #{idx + 1}
+                    </div>
+                    <div style={{ display: "flex", gap: 6 }}>
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        style={{ padding: "3px 8px", fontSize: 11 }}
+                        disabled={idx === 0}
+                        onClick={() => handleMoveUp(idx)}
+                        title="Move Up"
+                      >
+                        ▲
+                      </button>
+                      <button
+                        className="btn btn-ghost btn-sm"
+                        style={{ padding: "3px 8px", fontSize: 11 }}
+                        disabled={idx === callToActions.length - 1}
+                        onClick={() => handleMoveDown(idx)}
+                        title="Move Down"
+                      >
+                        ▼
+                      </button>
+                      <button
+                        className="btn btn-danger btn-sm"
+                        style={{ padding: "3px 8px", fontSize: 11 }}
+                        onClick={() => handleRemoveItem(idx)}
+                        title="Delete Item"
+                      >
+                        🗑️ Remove
+                      </button>
+                    </div>
+                  </div>
+
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+                    <div>
+                      <label className="form-label" style={{ fontSize: 11, marginBottom: 4 }}>Button Title</label>
+                      <div style={{ position: "relative" }}>
+                        <input
+                          type="text"
+                          className="form-input"
+                          maxLength={30}
+                          placeholder="e.g. Contact Support"
+                          value={item.title || ""}
+                          onChange={e => handleChangeItem(idx, "title", e.target.value)}
+                        />
+                        <span style={{
+                          position: "absolute", right: 8, bottom: 8, fontSize: 10,
+                          color: (item.title || "").length > 25 ? "var(--red)" : "var(--text-muted)"
+                        }}>
+                          {(item.title || "").length}/30
+                        </span>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="form-label" style={{ fontSize: 11, marginBottom: 4 }}>Action Type</label>
+                      <select
+                        className="form-select"
+                        value={item.type || "postback"}
+                        onChange={e => handleChangeItem(idx, "type", e.target.value)}
+                      >
+                        <option value="postback">Trigger Automation</option>
+                        <option value="web_url">Open Web Link</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  {item.type === "postback" ? (
+                    <div>
+                      <label className="form-label" style={{ fontSize: 11, marginBottom: 4 }}>Select Automation / Campaign</label>
+                      <select
+                        className="form-select"
+                        value={item.payload ? item.payload.replace("PERSISTENT_MENU_", "") : ""}
+                        onChange={e => handleChangeItem(idx, "payload", `PERSISTENT_MENU_${e.target.value}`)}
+                      >
+                        <option value="">-- Choose Campaign --</option>
+                        {campaigns.map(camp => (
+                          <option key={camp.id} value={camp.id}>
+                            {camp.name || "Untitled"} ({camp.trigger || "comment"})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : (
+                    <div>
+                      <label className="form-label" style={{ fontSize: 11, marginBottom: 4 }}>Redirect URL</label>
+                      <input
+                        type="url"
+                        className="form-input"
+                        placeholder="https://example.com/support"
+                        value={item.url || ""}
+                        onChange={e => handleChangeItem(idx, "url", e.target.value)}
+                      />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 8 }}>
+            <button
+              className="btn btn-ghost"
+              onClick={handleAddItem}
+              disabled={callToActions.length >= 10}
+            >
+              ➕ Add Menu Item ({callToActions.length}/10)
+            </button>
+
+            <button
+              className="btn btn-primary"
+              onClick={handleSync}
+              disabled={syncing}
+            >
+              {syncing ? (
+                <>
+                  <span className="spinner" style={{ width: 12, height: 12 }} /> Syncing…
+                </>
+              ) : (
+                "⚡ Sync with Instagram"
+              )}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {errorMsg && (
+        <div style={{
+          marginTop: 14, padding: "10px 14px", borderRadius: 8, fontSize: 13,
+          background: "rgba(239,68,68,0.1)", border: "1px solid rgba(239,68,68,0.3)",
+          color: "#ef4444"
+        }}>
+          {errorMsg}
+        </div>
+      )}
+
+      {successMsg && (
+        <div style={{
+          marginTop: 14, padding: "10px 14px", borderRadius: 8, fontSize: 13,
+          background: "rgba(34,211,165,0.1)", border: "1px solid rgba(34,211,165,0.3)",
+          color: "#22d3a5"
+        }}>
+          {successMsg}
+        </div>
+      )}
     </div>
   );
 }
@@ -270,6 +583,7 @@ function InstagramIcon() {
 }
 
 function FixTokenCard() {
+  const { user } = useAuth();
   const [token, setToken]         = useState("");
   const [show, setShow]           = useState(false);
   const [saving, setSaving]       = useState(false);
@@ -278,13 +592,13 @@ function FixTokenCard() {
 
   async function handleSaveToken(e) {
     e.preventDefault();
-    if (!token.trim()) return;
+    if (!token.trim() || !user) return;
     setSaving(true); setMsg(null);
     try {
       const { getFirebase } = await import("@/lib/firebase");
       const { db } = await getFirebase();
       const { doc, setDoc } = await import("firebase/firestore");
-      await setDoc(doc(db, "settings", "main"), { igAccessToken: token.trim() }, { merge: true });
+      await setDoc(doc(db, "settings", user.uid), { igAccessToken: token.trim() }, { merge: true });
       setMsg({ type: "ok", text: "✅ Token saved! Reload the page to verify." });
       setToken("");
     } catch (err) {
@@ -294,9 +608,10 @@ function FixTokenCard() {
   }
 
   async function handleRefresh() {
+    if (!user) return;
     setRefreshing(true); setMsg(null);
     try {
-      const r = await fetch("/api/auth/refresh-token");
+      const r = await fetch(`/api/auth/refresh-token?userId=${user.uid}`);
       const d = await r.json();
       if (d.ok) {
         setMsg({ type: "ok", text: `✅ Token refreshed! Expires in ${d.expiresIn}.` });
@@ -374,11 +689,13 @@ function FixTokenCard() {
 
 
 function TokenStatusBadge() {
+  const { user } = useAuth();
   const [status, setStatus] = useState("checking"); // "checking" | "ok" | "error"
   const [detail, setDetail] = useState("");
 
   useEffect(() => {
-    fetch("/api/test-webhook")
+    if (!user) return;
+    fetch(`/api/test-webhook?userId=${user.uid}`)
       .then(r => r.json())
       .then(data => {
         const s = data?.settings?.tokenStatus || "";

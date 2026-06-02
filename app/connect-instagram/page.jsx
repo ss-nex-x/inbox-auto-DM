@@ -5,6 +5,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { getFirebase } from "@/lib/firebase";
 import Sidebar from "@/components/Sidebar";
+import { useAuth } from "@/components/AuthGuard";
 
 // Wrap in Suspense — required by Next.js when using useSearchParams()
 export default function ConnectInstagramPage() {
@@ -31,6 +32,8 @@ function ConnectInstagramContent() {
   const [successMsg, setSuccessMsg] = useState("");
   const [errorMsg, setErrorMsg]     = useState("");
 
+  const { user } = useAuth();
+
   /* ── Load connected account from Firestore ── */
   useEffect(() => {
     const msg = searchParams.get("connected");
@@ -39,32 +42,38 @@ function ConnectInstagramContent() {
     const err = searchParams.get("error");
     if (err) setErrorMsg(decodeURIComponent(err));
 
+    if (!user) return;
+
     getFirebase().then(({ db }) => {
       if (!db) { setLoading(false); return; }
       import("firebase/firestore").then(({ doc, getDoc }) => {
-        getDoc(doc(db, "settings", "main")).then((d) => {
+        getDoc(doc(db, "settings", user.uid)).then((d) => {
           if (d.exists() && d.data().igUsername) {
             setAccount(d.data());
+          } else {
+            setAccount(null);
           }
           setLoading(false);
         });
       });
     });
-  }, [searchParams]);
+  }, [searchParams, user]);
 
   /* ── Start OAuth flow ── */
   function handleLogin() {
+    if (!user) return;
     setConnecting(true);
-    window.location.href = "/api/auth/instagram";
+    window.location.href = `/api/auth/instagram?userId=${user.uid}`;
   }
 
   /* ── Disconnect account ── */
   async function handleDisconnect() {
     if (!confirm("Disconnect your Instagram account? Automation will stop.")) return;
+    if (!user) return;
     setDisconnecting(true);
     const { db } = await getFirebase();
     const { doc, setDoc } = await import("firebase/firestore");
-    await setDoc(doc(db, "settings", "main"), {
+    await setDoc(doc(db, "settings", user.uid), {
       igAccessToken: null,
       igUserId: null,
       igUsername: null,

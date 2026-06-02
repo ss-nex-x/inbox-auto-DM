@@ -4,9 +4,11 @@ export const dynamic = "force-dynamic";
 import { useEffect, useState, useMemo, useRef } from "react";
 import { getFirebase } from "@/lib/firebase";
 import Sidebar from "@/components/Sidebar";
+import { useAuth } from "@/components/AuthGuard";
 import "./analytics.css";
 
 export default function Analytics() {
+  const { user } = useAuth();
   const [range, setRange] = useState("7d"); // "7d" | "30d" | "all"
   const [leads, setLeads] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
@@ -16,6 +18,7 @@ export default function Analytics() {
   const chartContainerRef = useRef(null);
 
   useEffect(() => {
+    if (!user) return;
     let unsubLeads = () => {};
     let unsubCamp = () => {};
 
@@ -26,17 +29,29 @@ export default function Analytics() {
       }
 
       import("firebase/firestore").then(
-        ({ collection, onSnapshot, query, orderBy }) => {
+        ({ collection, onSnapshot, query, orderBy, where }) => {
           // Fetch leads
-          const leadsQ = query(collection(db, "leads"), orderBy("timestamp", "desc"));
+          const leadsQ = query(
+            collection(db, "leads"),
+            where("ownerId", "==", user.uid),
+            orderBy("timestamp", "desc")
+          );
           unsubLeads = onSnapshot(leadsQ, (snap) => {
             setLeads(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+          }, (err) => {
+            console.error("Error fetching analytics leads:", err);
           });
 
           // Fetch campaigns
-          const campQ = query(collection(db, "campaigns"));
+          const campQ = query(
+            collection(db, "campaigns"),
+            where("ownerId", "==", user.uid)
+          );
           unsubCamp = onSnapshot(campQ, (snap) => {
             setCampaigns(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+            setLoading(false);
+          }, (err) => {
+            console.error("Error fetching analytics campaigns:", err);
             setLoading(false);
           });
         }
@@ -47,7 +62,7 @@ export default function Analytics() {
       unsubLeads();
       unsubCamp();
     };
-  }, []);
+  }, [user]);
 
   // Filter leads based on selected date range
   const filteredLeads = useMemo(() => {

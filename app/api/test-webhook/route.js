@@ -1,6 +1,6 @@
 // ─── Webhook Tester (Dev only) — shows ALL campaigns, not just first match ────
-// POST /api/test-webhook  { eventType, commentText, senderId, mediaId, dryRun }
-// GET  /api/test-webhook  — returns full system diagnostic
+// POST /api/test-webhook  { userId, eventType, commentText, senderId, mediaId, dryRun }
+// GET  /api/test-webhook  — returns full system diagnostic for a user
 
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebaseAdmin";
@@ -9,90 +9,102 @@ import { sendInstagramDM } from "@/lib/instagram";
 export const dynamic = "force-dynamic";
 
 /* ── GET: full system diagnostic ─────────────────────────────────────────── */
-export async function GET() {
-  const adminDb = getAdminDb();
-
-  // Load settings
-  const settingsDoc = await adminDb.collection("settings").doc("main").get();
-  const settings    = settingsDoc.data() || {};
-
-  // Load ALL campaigns (active + inactive)
-  const allSnap = await adminDb.collection("campaigns").get();
-  const allCamps = allSnap.docs.map(d => {
-    const data = d.data();
-    return {
-      id: d.id,
-      name: data.name,
-      active: data.active,
-      trigger: data.trigger,
-      keywords: data.keywords,
-      triggerAllMessages: data.triggerAllMessages,
-      mediaScope: data.mediaScope,
-      mediaId: data.mediaId,
-      nodeCount: (data.nodes || []).length,
-      edgeCount: (data.edges || []).length,
-      messageNodes: (data.nodes || []).filter(n => n.type === "messageNode").map(n => ({
-        id: n.id,
-        message: (data.nodeCfgs?.[n.id]?.message || "(empty)").slice(0, 60),
-      })),
-    };
-  });
-
-  // Load leads count
-  const leadsSnap = await adminDb.collection("leads").get();
-  const today = new Date().toISOString().slice(0, 10);
-  const todayLeads = leadsSnap.docs.filter(d => d.data().timestamp?.startsWith(today));
-
-  // Load latest 15 webhook logs for diagnostics
-  let webhookLogs = [];
+export async function GET(req) {
   try {
-    const logsSnap = await adminDb.collection("webhook_logs").orderBy("timestamp", "desc").limit(15).get();
-    webhookLogs = logsSnap.docs.map(doc => {
-      const data = doc.data();
+    const { searchParams } = new URL(req.url);
+    const userId = searchParams.get("userId");
+
+    if (!userId) {
+      return NextResponse.json({ error: "Missing userId parameter" }, { status: 400 });
+    }
+
+    const adminDb = getAdminDb();
+
+    // Load user settings
+    const settingsDoc = await adminDb.collection("settings").doc(userId).get();
+    const settings    = settingsDoc.data() || {};
+
+    // Load campaigns matching this ownerId
+    const allSnap = await adminDb.collection("campaigns").where("ownerId", "==", userId).get();
+    const allCamps = allSnap.docs.map(d => {
+      const data = d.data();
       return {
-        id: doc.id,
-        timestamp: data.timestamp,
-        payload: data.payload,
+        id: d.id,
+        name: data.name,
+        active: data.active,
+        trigger: data.trigger,
+        keywords: data.keywords,
+        triggerAllMessages: data.triggerAllMessages,
+        mediaScope: data.mediaScope,
+        mediaId: data.mediaId,
+        nodeCount: (data.nodes || []).length,
+        edgeCount: (data.edges || []).length,
+        messageNodes: (data.nodes || []).filter(n => n.type === "messageNode").map(n => ({
+          id: n.id,
+          message: (data.nodeCfgs?.[n.id]?.message || "(empty)").slice(0, 60),
+        })),
       };
     });
-  } catch (err) {
-    webhookLogs = [`Error fetching logs: ${err.message}`];
-  }
 
-  // Token check
-  const accessToken = settings.igAccessToken || process.env.INSTAGRAM_TOKEN;
-  let tokenStatus = "❌ No token found";
-  if (accessToken) {
+    // Load leads count matching this ownerId
+    const leadsSnap = await adminDb.collection("leads").where("ownerId", "==", userId).get();
+    const today = new Date().toISOString().slice(0, 10);
+    const todayLeads = leadsSnap.docs.filter(d => d.data().timestamp?.startsWith(today));
+
+    // Load latest 15 webhook logs for diagnostics
+    let webhookLogs = [];
     try {
-      const r = await fetch(`https://graph.instagram.com/v21.0/me?fields=id,username&access_token=${accessToken}`);
-      const j = await r.json();
-      tokenStatus = r.ok ? `✅ Valid — connected as: ${j.name || j.id || j.username}` : `❌ Token error: ${j.error?.message}`;
-    } catch (e) {
-      tokenStatus = `❌ Token check failed: ${e.message}`;
+      const logsSnap = await adminDb.collection("webhook_logs").orderBy("timestamp", "desc").limit(15).get();
+      webhookLogs = logsSnap.docs.map(doc => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          timestamp: data.timestamp,
+          payload: data.payload,
+        };
+      });
+    } catch (err) {
+      webhookLogs = [`Error fetching logs: ${err.message}`];
     }
-  }
 
-  return NextResponse.json({
-    diagnostic: true,
-    settings: {
-      igUsername: settings.igUsername || "(not connected)",
-      igUserId: settings.igUserId || "(not set)",
-      hasToken: !!accessToken,
-      tokenStatus,
-    },
-    webhookUrl: {
-      configured: process.env.NEXT_PUBLIC_APP_URL
-        ? `${process.env.NEXT_PUBLIC_APP_URL}/api/webhook`
-        : "⚠️ NEXT_PUBLIC_APP_URL not set",
-      note: "This is what Meta sends events to. Must be a public HTTPS URL, NOT localhost.",
-    },
-    campaigns: allCamps,
-    leads: {
-      total: leadsSnap.size,
-      today: todayLeads.length,
-    },
-    webhookLogs,
-  });
+    // Token check
+    const accessToken = settings.igAccessToken || process.env.INSTAGRAM_TOKEN;
+    let tokenStatus = "❌ No token found";
+    if (accessToken) {
+      try {
+        const r = await fetch(`https://graph.instagram.com/v21.0/me?fields=id,username&access_token=${accessToken}`);
+        const j = await r.json();
+        tokenStatus = r.ok ? `✅ Valid — connected as: ${j.name || j.id || j.username}` : `❌ Token error: ${j.error?.message}`;
+      } catch (e) {
+        tokenStatus = `❌ Token check failed: ${e.message}`;
+      }
+    }
+
+    return NextResponse.json({
+      diagnostic: true,
+      settings: {
+        igUsername: settings.igUsername || "(not connected)",
+        igUserId: settings.igUserId || "(not set)",
+        hasToken: !!accessToken,
+        tokenStatus,
+      },
+      webhookUrl: {
+        configured: process.env.NEXT_PUBLIC_APP_URL
+          ? `${process.env.NEXT_PUBLIC_APP_URL}/api/webhook`
+          : "⚠️ NEXT_PUBLIC_APP_URL not set",
+        note: "This is what Meta sends events to. Must be a public HTTPS URL, NOT localhost.",
+      },
+      campaigns: allCamps,
+      leads: {
+        total: leadsSnap.size,
+        today: todayLeads.length,
+      },
+      webhookLogs,
+    });
+  } catch (err) {
+    console.error("[Test Webhook GET] Error:", err);
+    return NextResponse.json({ error: err.message }, { status: 500 });
+  }
 }
 
 /* ── POST: simulate a webhook event ─────────────────────────────────────── */
@@ -101,9 +113,16 @@ export async function POST(req) {
     return NextResponse.json({ error: "Test endpoint disabled in production" }, { status: 403 });
   }
 
+  const { searchParams } = new URL(req.url);
+
   let body;
   try { body = await req.json(); }
   catch { return NextResponse.json({ error: "Invalid JSON" }, { status: 400 }); }
+
+  const userId = searchParams.get("userId") || body.userId;
+  if (!userId) {
+    return NextResponse.json({ error: "Missing userId parameter" }, { status: 400 });
+  }
 
   const {
     eventType   = "comment",
@@ -117,7 +136,7 @@ export async function POST(req) {
 
   const adminDb = getAdminDb();
 
-  const settingsDoc = await adminDb.collection("settings").doc("main").get();
+  const settingsDoc = await adminDb.collection("settings").doc(userId).get();
   const settings    = settingsDoc.data() || {};
   const accessToken = settings.igAccessToken || process.env.INSTAGRAM_TOKEN;
   const igUserId    = settings.igUserId || "";
@@ -126,7 +145,7 @@ export async function POST(req) {
 
   if (!effectiveSenderId) {
     return NextResponse.json({
-      error: "No senderId and no igUserId in settings/main. Connect Instagram first.",
+      error: "No senderId and no igUserId in user settings. Connect Instagram first.",
     }, { status: 400 });
   }
 
@@ -141,7 +160,11 @@ export async function POST(req) {
     } catch (e) { tokenError = e.message; }
   }
 
-  const snap      = await adminDb.collection("campaigns").where("active", "==", true).get();
+  // Filter campaigns by ownerId and active status
+  const snap      = await adminDb.collection("campaigns")
+    .where("ownerId", "==", userId)
+    .where("active", "==", true)
+    .get();
   const campaigns = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
   const results = [];
