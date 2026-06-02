@@ -33,6 +33,8 @@ export async function GET(req) {
   }
 }
 
+const IG_API_BASE = "https://graph.instagram.com/v21.0";
+
 /* ────────────────────────────────────────────────────────────────────────────
    POST — Save Persistent Menu and Sync with Meta for a specific user
    ──────────────────────────────────────────────────────────────────────────── */
@@ -52,24 +54,39 @@ export async function POST(req) {
       return NextResponse.json({ error: "call_to_actions must be an array" }, { status: 400 });
     }
 
-    // 1. Validation
+    // 1. Validation & Sanitization
     if (call_to_actions.length > 10) {
       return NextResponse.json({ error: "You can add up to 10 menu items only." }, { status: 400 });
     }
 
+    const sanitizedCallToActions = [];
     for (let i = 0; i < call_to_actions.length; i++) {
       const item = call_to_actions[i];
-      if (!item.title || item.title.length > 30) {
-        return NextResponse.json({ error: `Item ${i + 1}: Title is required and must be 30 characters or less.` }, { status: 400 });
+      if (!item.title) {
+        return NextResponse.json({ error: `Item ${i + 1}: Title is required.` }, { status: 400 });
       }
+
+      // Instagram persistent menu items support a maximum of 20 characters.
+      const sanitizedTitle = item.title.trim().slice(0, 20);
+
       if (item.type === "postback") {
         if (!item.payload) {
           return NextResponse.json({ error: `Item ${i + 1} (Postback): Selection of automation/campaign is required.` }, { status: 400 });
         }
+        sanitizedCallToActions.push({
+          type: "postback",
+          title: sanitizedTitle,
+          payload: item.payload
+        });
       } else if (item.type === "web_url") {
         if (!item.url || !item.url.startsWith("http")) {
           return NextResponse.json({ error: `Item ${i + 1} (Web URL): A valid URL starting with http:// or https:// is required.` }, { status: 400 });
         }
+        sanitizedCallToActions.push({
+          type: "web_url",
+          title: sanitizedTitle,
+          url: item.url.trim()
+        });
       } else {
         return NextResponse.json({ error: `Item ${i + 1}: Invalid item type "${item.type}".` }, { status: 400 });
       }
@@ -90,18 +107,17 @@ export async function POST(req) {
     // 3. Save to user's isolated Firestore settings document
     await adminDb.collection("settings").doc(userId).set({
       persistentMenu: call_to_actions,
-      call_to_actions: call_to_actions,
+      call_to_actions: sanitizedCallToActions,
       updatedAt: new Date().toISOString()
     }, { merge: true });
 
     // 4. Sync with Meta
-    if (call_to_actions.length === 0) {
+    if (sanitizedCallToActions.length === 0) {
       // If empty, delete from Meta
-      const metaRes = await fetch(`https://graph.facebook.com/v20.0/me/messenger_profile?access_token=${accessToken}`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ fields: ["persistent_menu"] })
-      });
+      const metaRes = await fetch(
+        `${IG_API_BASE}/me/messenger_profile?fields=["persistent_menu"]&access_token=${accessToken}`,
+        { method: "DELETE" }
+      );
       const metaData = await metaRes.json();
       if (!metaRes.ok || metaData.error) {
         throw new Error(metaData.error?.message || "Failed to remove Persistent Menu from Meta.");
@@ -109,15 +125,15 @@ export async function POST(req) {
     } else {
       // Update Meta
       const payload = {
+        platform: "instagram",
         persistent_menu: [
           {
             locale: "default",
-            composer_input_disabled: false,
-            call_to_actions
+            call_to_actions: sanitizedCallToActions
           }
         ]
       };
-      const metaRes = await fetch(`https://graph.facebook.com/v20.0/me/messenger_profile?access_token=${accessToken}`, {
+      const metaRes = await fetch(`${IG_API_BASE}/me/messenger_profile?access_token=${accessToken}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload)
@@ -134,3 +150,4 @@ export async function POST(req) {
     return NextResponse.json({ error: err.message }, { status: 500 });
   }
 }
+
