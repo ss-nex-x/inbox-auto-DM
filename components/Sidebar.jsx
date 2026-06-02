@@ -7,6 +7,7 @@ const NAV = [
   { href: "/",                   icon: "📊", label: "Dashboard" },
   { href: "/analytics",          icon: "📈", label: "Analytics" },
   { href: "/campaigns",          icon: "🎯", label: "Campaigns" },
+  { href: "/persistent-menu",    icon: "📋", label: "Persistent Menu" },
   { href: "/leads",              icon: "📥", label: "Leads" },
   { href: "/connect-instagram",  icon: "📷", label: "Connect Instagram" },
   { href: "/settings",           icon: "⚙️",  label: "Settings" },
