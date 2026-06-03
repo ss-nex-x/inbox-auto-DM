@@ -314,8 +314,8 @@ export function FollowPanel({ cfg, onChange, onClose }) {
         </div>
         <div className="cfg-section-label" style={{marginTop:16}}>Branch: After Follow</div>
         <div className="cfg-hint" style={{marginBottom:8}}>
-          🟢 <strong>Followed</strong> → connect "out-yes" handle to a Send Message node with your link<br/>
-          🔴 <strong>Not followed</strong> → connect "out-no" handle to a Like node
+          🟢 <strong>Followed</strong> &rarr; connect &ldquo;out-yes&rdquo; handle to a Send Message node with your link<br/>
+          🔴 <strong>Not followed</strong> &rarr; connect &ldquo;out-no&rdquo; handle to a Like node
         </div>
         <button className="cfg-next cfg-done" style={{marginTop:8}} onClick={onClose}>✓ Save</button>
       </div>
@@ -332,6 +332,7 @@ function ReelPicker({ selectedId, onSelect }) {
 
   useEffect(() => {
     if (!user) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true);
     fetch(`/api/instagram/media?userId=${user.uid}`)
       .then(r => r.json())
@@ -354,7 +355,7 @@ function ReelPicker({ selectedId, onSelect }) {
     <div className="reel-picker-error">
       <span>⚠️</span>
       <div>
-        <div style={{fontWeight:600,marginBottom:2}}>Couldn't load media</div>
+        <div style={{fontWeight:600,marginBottom:2}}>Couldn&apos;t load media</div>
         <div style={{fontSize:11,opacity:0.8}}>{error}</div>
       </div>
     </div>

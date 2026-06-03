@@ -1,46 +1,95 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 import { useAuth } from "@/components/AuthGuard";
 
+import { 
+  FiLayout, 
+  FiTrendingUp, 
+  FiTarget, 
+  FiList, 
+  FiUsers, 
+  FiInstagram, 
+  FiSettings 
+} from "react-icons/fi";
+
 const NAV = [
-  { href: "/",                   icon: "📊", label: "Dashboard" },
-  { href: "/analytics",          icon: "📈", label: "Analytics" },
-  { href: "/campaigns",          icon: "🎯", label: "Campaigns" },
-  { href: "/persistent-menu",    icon: "📋", label: "Persistent Menu" },
-  { href: "/leads",              icon: "📥", label: "Leads" },
-  { href: "/connect-instagram",  icon: "📷", label: "Connect Instagram" },
-  { href: "/settings",           icon: "⚙️",  label: "Settings" },
+  { href: "/",                   icon: FiLayout,     label: "Dashboard" },
+  { href: "/analytics",          icon: FiTrendingUp, label: "Analytics" },
+  { href: "/campaigns",          icon: FiTarget,     label: "Campaigns" },
+  { href: "/persistent-menu",    icon: FiList,       label: "Persistent Menu" },
+  { href: "/leads",              icon: FiUsers,      label: "Leads" },
+  { href: "/connect-instagram",  icon: FiInstagram,  label: "Connect Instagram" },
+  { href: "/settings",           icon: FiSettings,   label: "Settings" },
 ];
 
 export default function Sidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
+  const [isOpen, setIsOpen] = useState(false);
 
   return (
-    <aside className="sidebar" style={{ display: "flex", flexDirection: "column", height: "100vh" }}>
-      {/* Logo */}
-      <div className="sidebar-logo">
-        <div className="sidebar-logo-icon">⚡</div>
-        <div>
-          <div className="sidebar-logo-text">InstaReach</div>
-          <div className="sidebar-logo-sub">Auto-DM Platform</div>
+    <>
+      {/* Mobile Top Navbar */}
+      <div className="mobile-header">
+        <button 
+          className="mobile-menu-btn" 
+          onClick={() => setIsOpen(true)}
+          aria-label="Open navigation menu"
+        >
+          ☰
+        </button>
+        <div className="mobile-logo">
+          <img src="/assets/logo.png" alt="Nex-X" className="mobile-logo-img" />
+          <span className="mobile-logo-text">Nex-X Insta Reach</span>
         </div>
+        <div style={{ width: 36 }} /> {/* spacer to center the logo */}
       </div>
 
-      {/* Nav */}
-      <nav className="sidebar-nav" style={{ flex: 1 }}>
-        {NAV.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className={`nav-item ${pathname === item.href ? "active" : ""}`}
+      {/* Sidebar Backdrop Overlay on Mobile */}
+      {isOpen && (
+        <div 
+          className="sidebar-overlay" 
+          onClick={() => setIsOpen(false)} 
+        />
+      )}
+
+      <aside className={`sidebar ${isOpen ? "open" : ""}`} style={{ display: "flex", flexDirection: "column", height: "100vh" }}>
+        {/* Logo */}
+        <div className="sidebar-logo" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
+            <div className="sidebar-logo-icon">
+              <img src="/assets/logo.png" alt="Nex-X Logo" className="sidebar-logo-img" />
+            </div>
+            <div>
+              <div className="sidebar-logo-text">Nex-X Insta Reach</div>
+              <div className="sidebar-logo-sub">Auto-DM Platform</div>
+            </div>
+          </div>
+          <button 
+            className="sidebar-close-btn" 
+            onClick={() => setIsOpen(false)}
+            aria-label="Close navigation menu"
           >
-            <span className="nav-icon">{item.icon}</span>
-            {item.label}
-          </Link>
-        ))}
-      </nav>
+            ✕
+          </button>
+        </div>
+
+        {/* Nav */}
+        <nav className="sidebar-nav" style={{ flex: 1 }}>
+          {NAV.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={`nav-item ${pathname === item.href ? "active" : ""}`}
+              onClick={() => setIsOpen(false)}
+            >
+              <span className="nav-icon"><item.icon size={18} /></span>
+              {item.label}
+            </Link>
+          ))}
+        </nav>
 
       {/* Footer / User Profile & Logout */}
       <div className="sidebar-footer" style={{
@@ -137,5 +186,6 @@ export default function Sidebar() {
         </div>
       </div>
     </aside>
+    </>
   );
 }
