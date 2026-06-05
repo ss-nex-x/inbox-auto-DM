@@ -191,75 +191,7 @@ export default function Dashboard() {
           </div>
         )}
 
-        {/* HERO SECTION */}
-        <div className="dash-hero">
-          <div className="dash-hero-left">
-            <div className="dash-hero-badge">
-              <span className="dash-hero-badge-dot" />
-              Instagram Automation Platform
-            </div>
-            <h1 className="dash-hero-title">
-              Turn Every<br />
-              <span className="dash-hero-accent">Comment</span> Into<br />
-              a DM Lead
-            </h1>
-            <p className="dash-hero-sub">
-              Someone comments a keyword on your Reel &rarr; they get your link in their DMs. Instantly. Automatically. 24/7.
-            </p>
-            <div className="dash-hero-actions">
-              <a href="/campaigns" className="dash-hero-btn-primary" id="hero-new-campaign-btn">
-                Launch Campaign
-              </a>
-              <a href="/leads" className="dash-hero-btn-ghost" id="hero-view-leads-btn">
-                View Leads &rarr;
-              </a>
-            </div>
-          </div>
-
-          {/* Animated phone mockup */}
-          <div className="dash-hero-right" aria-hidden="true">
-            <div className="dash-phone-wrap">
-              <div className="dash-phone">
-                <div className="dash-phone-notch" />
-                <div className="dash-phone-screen">
-                  <div className="dash-phone-reel">
-                    <div className="dash-phone-reel-overlay">
-                      <div className="dash-phone-reel-tag">Your Reel</div>
-                    </div>
-                    <div className="dash-phone-comment-bubble dash-anim-1">
-                      &ldquo;link please!&rdquo;
-                    </div>
-                    <div className="dash-phone-dm-bubble dash-anim-2">
-                      DM sent instantly!
-                    </div>
-                    <div className="dash-phone-comment-bubble dash-anim-3" style={{ animationDelay: "2.2s" }}>
-                      &ldquo;Send me the info&rdquo;
-                    </div>
-                    <div className="dash-phone-dm-bubble dash-anim-4" style={{ animationDelay: "2.8s" }}>
-                      Link delivered!
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Floating badges */}
-              <div className="dash-float-badge dash-float-1">
-                <span style={{ fontSize: 16 }}>&#9889;</span>
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: 12 }}>2s Response</div>
-                  <div style={{ fontSize: 10, opacity: 0.7 }}>Auto-DM speed</div>
-                </div>
-              </div>
-              <div className="dash-float-badge dash-float-2">
-                <span style={{ fontSize: 16 }}>+1</span>
-                <div>
-                  <div style={{ fontWeight: 800, fontSize: 12 }}>Lead Captured!</div>
-                  <div style={{ fontSize: 10, opacity: 0.7 }}>Just now</div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+       
 
         {/* STATS GRID */}
         <div className="stats-grid" ref={statsRef}>
@@ -274,56 +206,7 @@ export default function Dashboard() {
           ))}
         </div>
 
-        {/* HOW IT WORKS */}
-        <div className="card dash-flow-card">
-          <div className="dash-section-header">
-            <div className="dash-section-badge">Automation Flow</div>
-            <h2 className="dash-section-title">How It Works</h2>
-            <p className="dash-section-sub">From comment to lead in under 3 seconds</p>
-          </div>
-
-          <div className="dash-flow-steps">
-            {FLOW_STEPS.map((step, i) => (
-              <div key={step.label} className="dash-flow-item" style={{ animationDelay: `${i * 0.12}s` }}>
-                <div className="dash-flow-step">
-                  <div className="dash-flow-icon">{step.icon}</div>
-                  <div className="dash-flow-label">{step.label}</div>
-                  <div className="dash-flow-sub">{step.sub}</div>
-                </div>
-                {i < FLOW_STEPS.length - 1 && (
-                  <div className="dash-flow-arrow">
-                    <div className="dash-flow-arrow-line" />
-                    <div className="dash-flow-arrow-head">&rsaquo;</div>
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* WHY AUTOMATE */}
-        <div className="dash-features-section">
-          <div className="dash-section-header" style={{ marginBottom: 20 }}>
-            <div className="dash-section-badge">Why Automate?</div>
-            <h2 className="dash-section-title">Built to Grow Your Audience</h2>
-          </div>
-
-          <div className="dash-features-grid">
-            {FEATURES.map((f) => (
-              <div key={f.title} className="dash-feature-card">
-                <div className="dash-feature-icon" style={{ background: `${f.color}18`, border: `2px solid ${f.color}` }}>
-                  {f.icon}
-                </div>
-                <div className="dash-feature-content">
-                  <div className="dash-feature-title">{f.title}</div>
-                  <div className="dash-feature-desc">{f.desc}</div>
-                </div>
-                <div className="dash-feature-accent" style={{ background: f.color }} />
-              </div>
-            ))}
-          </div>
-        </div>
-
+    
         {/* RECENT LEADS */}
         <div className="card">
           <div className="dash-table-header">

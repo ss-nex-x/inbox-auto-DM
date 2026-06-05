@@ -196,65 +196,8 @@ function SettingsContent() {
             )}
           </div>
 
-          {/* ── Webhook URL ─────────────────────────────────────────────── */}
-          <div className="card" style={{ background: "var(--accent-dim)", borderColor: "var(--border-active)" }}>
-            <div style={{ fontWeight: 700, marginBottom: 12, fontSize: 15 }}>📡 Your Webhook URL</div>
-            <p style={{ color: "var(--text-secondary)", fontSize: 13, marginBottom: 12 }}>
-              Paste into <strong>Meta App Dashboard → Webhooks</strong>. Subscribe to the{" "}
-              <code style={{ background: "rgba(255,255,255,0.1)", padding: "1px 6px", borderRadius: 4 }}>comments</code> and{" "}
-              <code style={{ background: "rgba(255,255,255,0.1)", padding: "1px 6px", borderRadius: 4 }}>messages</code> fields.
-            </p>
-            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <div style={{
-                flex: 1, background: "rgba(0,0,0,0.3)", borderRadius: "var(--radius-sm)",
-                padding: "10px 14px", fontFamily: "monospace", fontSize: 12,
-                border: "1px solid var(--border)", color: "var(--text-primary)"
-              }}>
-                {process.env.NEXT_PUBLIC_APP_URL || (typeof window !== "undefined" ? window.location.origin : "https://yourapp.vercel.app")}/api/webhook
-              </div>
-              <button className="btn btn-primary btn-sm" onClick={copyWebhook}>
-                {copied ? "✓ Copied!" : "Copy"}
-              </button>
-            </div>
-            {typeof window !== "undefined" && window.location.hostname === "localhost" && (
-              <div style={{
-                marginTop: 10, padding: "8px 12px", background: "rgba(245,158,11,0.15)",
-                border: "1px solid rgba(245,158,11,0.4)", borderRadius: 8,
-                fontSize: 12, color: "#fbbf24"
-              }}>
-                ⚠️ You&apos;re on localhost — Meta cannot send events here. Deploy to Vercel and use that URL above.
-                The URL above shows your <code>NEXT_PUBLIC_APP_URL</code> which is correct to use in Meta.
-              </div>
-            )}
-          </div>
-
-          {/* ── Setup Checklist ─────────────────────────────────────────── */}
-          <div className="card">
-            <div style={{ fontWeight: 700, marginBottom: 14, fontSize: 15 }}>🚀 Setup Checklist</div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              {[
-                ["1", "Create a Meta App at developers.facebook.com", "https://developers.facebook.com/apps"],
-                ["2", "Add Instagram Graph API + Messenger products", null],
-                ["3", "Add OAuth Redirect URI: <your-domain>/api/auth/instagram/callback", null],
-                ["4", "Add META_APP_ID and META_APP_SECRET to .env.local", null],
-                ["5", "Click 'Connect Instagram Account' above", null],
-                ["6", "Set up Webhooks → Subscribe to 'comments' field", null],
-              ].map(([num, text, link]) => (
-                <div key={num} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                  <div style={{
-                    width: 22, height: 22, borderRadius: "50%", background: "var(--accent-dim)",
-                    border: "1px solid var(--border-active)", display: "flex", alignItems: "center",
-                    justifyContent: "center", fontSize: 11, fontWeight: 700,
-                    color: "var(--accent-light)", flexShrink: 0
-                  }}>{num}</div>
-                  <div style={{ fontSize: 13, color: "var(--text-secondary)", paddingTop: 2 }}>
-                    {text}
-                    {link && <> — <a href={link} target="_blank" rel="noreferrer" style={{ color: "var(--accent-light)" }}>Open →</a></>}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+          
+          
 
           {/* ── Fix Token Card ────────────────────────────────────────────── */}
           <FixTokenCard />

@@ -17,5 +17,17 @@ service cloud.firestore {
     match /settings/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
+
+    // Scheduled Posts: restricted to authenticated owner
+    match /scheduled_posts/{id} {
+      allow create: if request.auth != null && request.resource.data.ownerId == request.auth.uid;
+      allow read, update, delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
+    }
+
+    // Reel Analytics: restricted to authenticated owner
+    match /reel_analytics/{id} {
+      allow create: if request.auth != null && request.resource.data.ownerId == request.auth.uid;
+      allow read, update, delete: if request.auth != null && resource.data.ownerId == request.auth.uid;
+    }
   }
 }

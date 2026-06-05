@@ -1,8 +1,8 @@
 "use client";
 export const dynamic = "force-dynamic";
 
-import { useState, useCallback, useEffect, useMemo, useRef } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useState, useCallback, useEffect, useMemo, useRef, Suspense } from "react";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import {
   ReactFlow, ReactFlowProvider, addEdge,
   useNodesState, useEdgesState,
@@ -15,6 +15,7 @@ import { TriggerNode, MessageNode, FollowNode, LikeNode } from "@/components/flo
 import { TriggerPanel, MessagePanel, FollowPanel } from "@/components/flow/ConfigPanels";
 import { getFirebase } from "@/lib/firebase";
 import { useAuth } from "@/components/AuthGuard";
+import { CAMPAIGN_TEMPLATES } from "@/lib/templates";
 
 /* ─── node type registry (stable ref outside component) ──────────────── */
 const NODE_TYPES = {
@@ -44,6 +45,8 @@ const DEFAULT_TRIG = {
 function BuilderInner() {
   const { id }   = useParams();
   const router   = useRouter();
+  const searchParams = useSearchParams();
+  const templateId = searchParams.get("template");
   const rfInstance = useReactFlow();
   const { user } = useAuth();
   const isNew    = id === "new";
@@ -93,16 +96,52 @@ function BuilderInner() {
     };
   }, [setNodes, setEdges]);
 
-  /* ── initialise trigger node (new campaign) ───────────────────────── */
+  /* ── initialise trigger node (new campaign, blank or template) ────── */
   useEffect(() => {
     if (!isNew) return;
+
+    if (templateId) {
+      const template = CAMPAIGN_TEMPLATES.find(t => t.id === templateId);
+      if (template) {
+        setCampName(template.name);
+        
+        const tc = {
+          triggerType:          template.trigger?.triggerType          || "comment",
+          allMessages:          template.trigger?.allMessages          || false,
+          keywords:             template.trigger?.keywords             || [],
+          mediaScope:           template.trigger?.mediaScope           || "all",
+          mediaId:              template.trigger?.mediaId              || "",
+          mediaPosition:        template.trigger?.mediaPosition        || 3,
+          commentReplyEnabled:  template.trigger?.commentReplyEnabled  || false,
+          commentReplies:       template.trigger?.commentReplies       || DEFAULT_TRIG.commentReplies,
+        };
+        setTrigCfg(tc);
+
+        const tcfgs = template.nodeCfgs || {};
+        nodeCfgsRef.current = tcfgs;
+        setNodeCfgs(tcfgs);
+
+        const tNodes = template.nodes || [];
+        setNodes(tNodes.map(n => ({
+          ...n,
+          data: makeNodeData(n.id, n.id === "trigger" ? tc : (tcfgs[n.id] || {})),
+        })));
+
+        if (template.edges) {
+          setEdges(template.edges);
+        }
+        return;
+      }
+    }
+
+    // Default for blank campaign
     setNodes([{
       id: "trigger",
       type: "triggerNode",
       position: { x: 200, y: 160 },
       data: makeNodeData("trigger", DEFAULT_TRIG),
     }]);
-  }, [isNew]); // eslint-disable-line
+  }, [isNew, templateId]); // eslint-disable-line
 
   /* ── load existing campaign ───────────────────────────────────────── */
   useEffect(() => {
@@ -430,11 +469,17 @@ function BuilderInner() {
   );
 }
 
-/* ─── Page export (wraps with ReactFlowProvider) ─────────────────────── */
+/* ─── Page export (wraps with ReactFlowProvider & Suspense) ──────────── */
 export default function CampaignBuilderPage() {
   return (
     <ReactFlowProvider>
-      <BuilderInner/>
+      <Suspense fallback={
+        <div style={{ height:"100vh", background:"#f4f6f9", display:"flex", alignItems:"center", justifyContent:"center" }}>
+          <span className="spinner" style={{ width:36, height:36, borderWidth:3, borderColor:"#e2e6ed", borderTopColor:"#7c3aed" }}/>
+        </div>
+      }>
+        <BuilderInner/>
+      </Suspense>
     </ReactFlowProvider>
   );
 }

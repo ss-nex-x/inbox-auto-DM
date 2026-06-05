@@ -7,6 +7,7 @@ import { getFirebase } from "@/lib/firebase";
 import Sidebar from "@/components/Sidebar";
 
 import { useAuth } from "@/components/AuthGuard";
+import { CAMPAIGN_TEMPLATES } from "@/lib/templates";
 
 const TRIGGER_LABELS = {
   comment:         { label:"Comment",        color:"#8352fd", bg:"rgba(131,82,253,0.15)"  },
@@ -22,6 +23,7 @@ export default function CampaignsPage() {
   const { user } = useAuth();
   const [campaigns, setCampaigns] = useState([]);
   const [loading,   setLoading]   = useState(true);
+  const [showModal, setShowModal] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -68,7 +70,7 @@ export default function CampaignsPage() {
             <h1 className="page-title">Your Automations</h1>
             <p className="page-sub">Manage and monitor your Instagram automations</p>
           </div>
-          <button className="btn btn-primary" onClick={() => router.push("/campaigns/new")}>
+          <button className="btn btn-primary" onClick={() => setShowModal(true)}>
             + Create Automation
           </button>
         </div>
@@ -81,7 +83,7 @@ export default function CampaignsPage() {
             <div className="empty-state-icon">⚡</div>
             <div className="empty-state-text">No automations yet — create your first one!</div>
             <br />
-            <button className="btn btn-primary" onClick={() => router.push("/campaigns/new")}>
+            <button className="btn btn-primary" onClick={() => setShowModal(true)}>
               + Create Automation
             </button>
           </div>
@@ -146,6 +148,84 @@ export default function CampaignsPage() {
           </div>
         )}
       </main>
+
+      {/* Template Gallery Modal */}
+      {showModal && (
+        <div className="tpl-modal-overlay" onClick={() => setShowModal(false)}>
+          <div className="tpl-modal-content" onClick={e => e.stopPropagation()}>
+            <div className="tpl-modal-header">
+              <div className="tpl-modal-title-wrap">
+                <h2 className="tpl-modal-title">⚡ Select a Campaign Template</h2>
+                <p className="tpl-modal-sub">Choose a preset structure to start quickly or build from scratch</p>
+              </div>
+              <button className="tpl-modal-close" onClick={() => setShowModal(false)}>✕</button>
+            </div>
+            <div className="tpl-modal-body">
+              <div className="tpl-grid">
+                {/* Blank Template Card */}
+                <div 
+                  className="tpl-card" 
+                  onClick={() => {
+                    setShowModal(false);
+                    router.push("/campaigns/new");
+                  }}
+                >
+                  <div className="tpl-card-top">
+                    <div className="tpl-card-icon" style={{ background: "rgba(107,114,128,0.12)", color: "#4b5563", borderColor: "#4b5563" }}>
+                      ⚡
+                    </div>
+                    <div className="tpl-card-name">Blank Automation</div>
+                  </div>
+                  <p className="tpl-card-desc">
+                    Start from scratch and design your own custom automation flow.
+                  </p>
+                  <div className="tpl-card-footer">
+                    <span className="tpl-badge" style={{ background: "rgba(107,114,128,0.12)", color: "#4b5563", border: "1px solid #4b5563" }}>
+                      custom
+                    </span>
+                  </div>
+                </div>
+
+                {/* Predefined Templates */}
+                {CAMPAIGN_TEMPLATES.map(tpl => (
+                  <div 
+                    key={tpl.id}
+                    className="tpl-card"
+                    onClick={() => {
+                      setShowModal(false);
+                      router.push(`/campaigns/new?template=${tpl.id}`);
+                    }}
+                  >
+                    <div className="tpl-card-top">
+                      <div className="tpl-card-icon" style={{ background: tpl.bg, color: tpl.color, borderColor: tpl.color }}>
+                        {tpl.icon}
+                      </div>
+                      <div className="tpl-card-name">{tpl.name}</div>
+                    </div>
+                    <p className="tpl-card-desc">{tpl.description}</p>
+                    <div className="tpl-card-footer">
+                      <span className="tpl-badge" style={{ background: tpl.bg, color: tpl.color, border: `1px solid ${tpl.color}` }}>
+                        {tpl.trigger.triggerType}
+                      </span>
+                      {tpl.trigger.keywords?.length > 0 && (
+                        <div className="tpl-keyword-list">
+                          {tpl.trigger.keywords.slice(0, 3).map(kw => (
+                            <span key={kw} className="tpl-keyword">{kw}</span>
+                          ))}
+                          {tpl.trigger.keywords.length > 3 && (
+                            <span className="tpl-keyword">+{tpl.trigger.keywords.length - 3}</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+

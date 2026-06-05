@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebaseAdmin";
 import { sendInstagramDM } from "@/lib/instagram";
+import { searchKnowledgeBase, generateKBReply } from "@/lib/kbAgent";
 
 export const dynamic = "force-dynamic";
 
@@ -49,15 +50,16 @@ export async function POST(req) {
 
   if (body.object === "instagram" || body.object === "page") {
     for (const entry of body.entry || []) {
+      const recipientId = entry.id || "";
       // Messaging events (DMs, story replies)
       for (const msg of entry.messaging || []) {
-        await processMessaging(msg).catch(e =>
+        await processMessaging(msg, recipientId).catch(e =>
           console.error("[Webhook] processMessaging error:", e.message, e.stack)
         );
       }
       // Change events (comments, mentions)
       for (const change of entry.changes || []) {
-        await processChange(change).catch(e =>
+        await processChange(change, recipientId).catch(e =>
           console.error("[Webhook] processChange error:", e.message, e.stack)
         );
       }
@@ -69,7 +71,7 @@ export async function POST(req) {
 /* ────────────────────────────────────────────────────────────────────────────
    Parse comment / mention changes
    ──────────────────────────────────────────────────────────────────────────── */
-async function processChange(change) {
+async function processChange(change, recipientId) {
   const field = change.field;
   const value = change.value;
 
@@ -94,13 +96,13 @@ async function processChange(change) {
   }
 
   if (!eventType || !senderId) return;
-  await runCampaigns({ eventType, commentText, senderId, mediaId, commentId });
+  await runCampaigns({ eventType, commentText, senderId, mediaId, commentId, recipientId });
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
    Parse DM / story-reply messaging events
    ──────────────────────────────────────────────────────────────────────────── */
-async function processMessaging(msg) {
+async function processMessaging(msg, recipientId) {
   // Ignore echo messages (sent by the page itself)
   if (msg.message?.is_echo) return;
 
@@ -116,19 +118,19 @@ async function processMessaging(msg) {
       eventType = "ice_breaker";
     }
     
-    await runCampaigns({ eventType, commentText: payload, senderId, mediaId: "" });
+    await runCampaigns({ eventType, commentText: payload, senderId, mediaId: "", recipientId });
   } else {
     const commentText = msg.message?.text || "";
     const eventType   = "dm";
-    await runCampaigns({ eventType, commentText, senderId, mediaId: "" });
+    await runCampaigns({ eventType, commentText, senderId, mediaId: "", recipientId });
   }
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
    Core: find matching campaigns and execute their node graphs
    ──────────────────────────────────────────────────────────────────────────── */
-async function runCampaigns({ eventType, commentText, senderId, mediaId, commentId }) {
-  console.log(`[Webhook] Event: ${eventType} | sender: ${senderId} | text: "${commentText}" | mediaId: "${mediaId}" | commentId: "${commentId}"`);
+async function runCampaigns({ eventType, commentText, senderId, mediaId, commentId, recipientId }) {
+  console.log(`[Webhook] Event: ${eventType} | sender: ${senderId} | text: "${commentText}" | mediaId: "${mediaId}" | commentId: "${commentId}" | recipientId: "${recipientId}"`);
 
   const adminDb  = getAdminDb();
 
@@ -136,10 +138,7 @@ async function runCampaigns({ eventType, commentText, senderId, mediaId, comment
   const snap     = await adminDb.collection("campaigns").where("active", "==", true).get();
   const campaigns = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-  if (campaigns.length === 0) {
-    console.log("[Webhook] No active campaigns found.");
-    return;
-  }
+  let campaignMatched = false;
 
   for (const camp of campaigns) {
     console.log(`[Webhook] Checking campaign: "${camp.name}" (id: ${camp.id})`);
@@ -150,6 +149,7 @@ async function runCampaigns({ eventType, commentText, senderId, mediaId, comment
     }
 
     console.log(`[Webhook] ✅ Matched campaign: "${camp.name}"`);
+    campaignMatched = true;
 
     // Fetch the correct access token for this campaign's owner
     const ownerId = camp.ownerId;
@@ -179,6 +179,81 @@ async function runCampaigns({ eventType, commentText, senderId, mediaId, comment
     await logLead(adminDb, { senderId, commentText, mediaId, camp, dmSent });
     await updateStats(adminDb, camp);
     break; // one campaign per event
+  }
+
+  // Knowledge Base agent fallback if no campaign matched and this is a DM/story reply
+  if (!campaignMatched && (eventType === "dm" || eventType === "story_reply")) {
+    console.log(`[Webhook] No campaign matched. Checking Knowledge Base fallback for recipient: ${recipientId}`);
+    if (!recipientId) {
+      console.log("[Webhook] Missing recipientId. Cannot fetch settings.");
+      return;
+    }
+
+    try {
+      // Find the user settings matching this igUserId
+      const settingsSnap = await adminDb.collection("settings").where("igUserId", "==", recipientId).get();
+      if (settingsSnap.empty) {
+        console.log(`[Webhook] No user settings found for igUserId: ${recipientId}`);
+        return;
+      }
+
+      const settingsDoc = settingsSnap.docs[0];
+      const settingsData = settingsDoc.data();
+      const ownerId = settingsDoc.id;
+
+      if (!settingsData.kbEnabled) {
+        console.log(`[Webhook] KB fallback is disabled for user: ${ownerId}`);
+        return;
+      }
+
+      const accessToken = settingsData.igAccessToken;
+      if (!accessToken) {
+        console.error(`[Webhook] ❌ No access token found for KB user: ${ownerId}`);
+        return;
+      }
+
+      // Load active knowledge base entries for this user
+      const kbSnap = await adminDb
+        .collection("knowledge_base")
+        .where("ownerId", "==", ownerId)
+        .where("active", "==", true)
+        .get();
+
+      const entries = kbSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+      if (entries.length === 0) {
+        console.log(`[Webhook] No active KB entries found for user: ${ownerId}`);
+        return;
+      }
+
+      // Search with Fuse.js
+      const matches = searchKnowledgeBase(entries, commentText, 3);
+
+      if (matches.length === 0) {
+        console.log(`[Webhook] No matching KB entries found for message: "${commentText}"`);
+        return;
+      }
+
+      const businessName = settingsData.businessName || "Nex-X";
+
+      // Generate reply via Gemini (falls back to direct answer if no key)
+      const reply = await generateKBReply({
+        userMessage: commentText,
+        matches,
+        businessName,
+      });
+
+      if (reply) {
+        const recipient = commentId ? { comment_id: commentId } : { id: senderId };
+        console.log(`[Webhook] 📨 Sending KB Agent DM (recipient: ${JSON.stringify(recipient)}): "${reply.slice(0, 60)}..."`);
+        await sendInstagramDM(recipient, reply, accessToken);
+
+        // Log KB lead
+        await logKBLead(adminDb, { senderId, commentText, mediaId, ownerId, dmSent: true });
+      }
+    } catch (err) {
+      console.error("[Webhook] Knowledge Base fallback execution error:", err.message, err.stack);
+    }
   }
 }
 
@@ -404,6 +479,19 @@ async function logLead(adminDb, { senderId, commentText, mediaId, camp, dmSent }
     campaign:   camp.name || "",
     campaignId: camp.id,
     ownerId:    camp.ownerId || "",
+    dmSent,
+    timestamp:  new Date().toISOString(),
+  });
+}
+
+async function logKBLead(adminDb, { senderId, commentText, mediaId, ownerId, dmSent }) {
+  await adminDb.collection("leads").add({
+    userId:     senderId,
+    commentText,
+    mediaId:    mediaId || "",
+    campaign:   "Knowledge Base Agent",
+    campaignId: "kb_agent",
+    ownerId:    ownerId || "",
     dmSent,
     timestamp:  new Date().toISOString(),
   });

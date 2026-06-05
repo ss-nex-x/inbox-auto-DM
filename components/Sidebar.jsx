@@ -11,13 +11,21 @@ import {
   FiList, 
   FiUsers, 
   FiInstagram, 
-  FiSettings 
+  FiSettings,
+  FiFilm,
+  FiZap,
+  FiBookOpen,
+  FiCalendar
 } from "react-icons/fi";
 
 const NAV = [
   { href: "/",                   icon: FiLayout,     label: "Dashboard" },
+  { href: "/ai-agent",           icon: FiZap,        label: "AI Agent" },
+  { href: "/knowledge-base",     icon: FiBookOpen,   label: "Knowledge Base" },
   { href: "/analytics",          icon: FiTrendingUp, label: "Analytics" },
+  { href: "/reel-analytics",     icon: FiFilm,       label: "Reel Analytics" },
   { href: "/campaigns",          icon: FiTarget,     label: "Campaigns" },
+  { href: "/calendar",           icon: FiCalendar,   label: "Content Calendar" },
   { href: "/persistent-menu",    icon: FiList,       label: "Persistent Menu" },
   { href: "/leads",              icon: FiUsers,      label: "Leads" },
   { href: "/connect-instagram",  icon: FiInstagram,  label: "Connect Instagram" },
