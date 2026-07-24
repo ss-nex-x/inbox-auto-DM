@@ -33,7 +33,7 @@ export async function GET(req) {
   }
 }
 
-const IG_API_BASE = "https://graph.instagram.com/v21.0";
+const IG_API_BASE = "https://graph.facebook.com/v21.0";
 
 /* ────────────────────────────────────────────────────────────────────────────
    POST — Save Persistent Menu and Sync with Meta for a specific user

@@ -4,7 +4,7 @@ import { getAdminDb } from "@/lib/firebaseAdmin";
 export const dynamic = "force-dynamic";
 
 // Base Instagram API URL (matches lib/instagram.js)
-const IG_API_BASE = "https://graph.instagram.com/v21.0";
+const IG_API_BASE = "https://graph.facebook.com/v21.0";
 
 /**
  * GET /api/instagram/persistent-menu
