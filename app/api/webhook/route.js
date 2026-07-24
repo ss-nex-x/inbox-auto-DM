@@ -379,12 +379,19 @@ async function executeGraph(camp, { senderId, commentText, accessToken, adminDb,
           if (cfg.linkLabel && cfg.linkUrl) {
             // Send Generic Template for a rich Card UI
             const cardTitle = (cfg.cardTitle || "Here is your link!").slice(0, 80);
+            let safeLinkUrl = cfg.linkUrl.trim();
+            if (safeLinkUrl.startsWith("htttps://")) {
+              safeLinkUrl = safeLinkUrl.replace("htttps://", "https://");
+            } else if (!safeLinkUrl.startsWith("http://") && !safeLinkUrl.startsWith("https://")) {
+              safeLinkUrl = "https://" + safeLinkUrl;
+            }
+
             const element = {
               title: cardTitle,
               buttons: [
                 {
                   type: "web_url",
-                  url: cfg.linkUrl,
+                  url: safeLinkUrl,
                   title: cfg.linkLabel.slice(0, 20)
                 }
               ]
@@ -420,6 +427,12 @@ async function executeGraph(camp, { senderId, commentText, accessToken, adminDb,
           }
         } catch (err) {
           console.error(`[Webhook] ❌ DM failed: ${err.message}`);
+          await adminDb.collection("webhook_errors").add({
+            timestamp: new Date().toISOString(),
+            error: err.message,
+            commentId,
+            senderId
+          });
         }
       } else {
         console.log(`[Webhook] messageNode "${nodeId}" has no text/link — skipping.`);
@@ -462,6 +475,13 @@ async function executeGraph(camp, { senderId, commentText, accessToken, adminDb,
       dmSent = true;
     } catch (err) {
       console.error(`[Webhook] ❌ Legacy DM failed: ${err.message}`);
+      await adminDb.collection("webhook_errors").add({
+        timestamp: new Date().toISOString(),
+        error: err.message,
+        commentId,
+        senderId,
+        type: "legacy"
+      });
     }
   }
 
