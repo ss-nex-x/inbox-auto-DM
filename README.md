@@ -1,1 +1,1 @@
-## Inbox Automation DM — Instagram Auto-DM Platform
+## Inbox Automation DM — Instagram Auto-DM Plat\form
