@@ -5,7 +5,7 @@ import AuthGuard from "@/components/AuthGuard";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata = {
-  title: "Nex-X Insta Reach — Instagram Auto-DM Dashboard",
+  title: "Inbox Automation DM — Instagram Auto-DM Dashboard",
   description:
     "Automatically send Instagram DMs when someone comments a keyword on your Reels. Keyword-triggered DM automation for creators and agencies.",
 };

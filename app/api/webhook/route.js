@@ -234,7 +234,7 @@ async function runCampaigns({ eventType, commentText, senderId, mediaId, comment
         return;
       }
 
-      const businessName = settingsData.businessName || "Nex-X";
+      const businessName = settingsData.businessName || "Inbox Automation DM";
 
       // Generate reply via Gemini (falls back to direct answer if no key)
       const reply = await generateKBReply({

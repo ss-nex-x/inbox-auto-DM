@@ -9,9 +9,9 @@ export default function PrivacyPolicy() {
       <header className="lp-header">
         <Link href="/" className="lp-logo">
           <div className="lp-logo-icon">
-            <img src="/assets/logo.png" alt="Nex-X" className="lp-logo-img" />
+            <img src="/assets/logo.png" alt="Inbox Automation DM" className="lp-logo-img" />
           </div>
-          <span className="lp-logo-text">Nex-X Insta Reach</span>
+          <span className="lp-logo-text">Inbox Automation DM</span>
         </Link>
         <Link href="/" className="lp-btn lp-btn-primary">
           Back to Home
@@ -26,7 +26,7 @@ export default function PrivacyPolicy() {
 
           <div className="legal-body">
             <p>
-              At <strong>Nex-X Insta Reach</strong>, we respect your privacy and are committed to protecting the personal data you share with us. This Privacy Policy describes how we collect, use, process, and disclose your information when you use our Instagram automation and lead management services.
+              At <strong>Inbox Automation DM</strong>, we respect your privacy and are committed to protecting the personal data you share with us. This Privacy Policy describes how we collect, use, process, and disclose your information when you use our Instagram automation and lead management services.
             </p>
 
             <h2>1. Information We Collect</h2>
@@ -59,7 +59,7 @@ export default function PrivacyPolicy() {
 
             <h2>3. Meta Platform Compliance & Data Sharing</h2>
             <p>
-              Nex-X Insta Reach complies strictly with Meta API Developer policies. We access your Instagram data solely through official, secure Graph API scopes approved by you. We do not sell, rent, or trade your personal data, lead lists, or campaign details to third parties for marketing purposes.
+              Inbox Automation DM complies strictly with Meta API Developer policies. We access your Instagram data solely through official, secure Graph API scopes approved by you. We do not sell, rent, or trade your personal data, lead lists, or campaign details to third parties for marketing purposes.
             </p>
 
             <h2>4. Data Storage & Encryption</h2>
@@ -69,7 +69,7 @@ export default function PrivacyPolicy() {
 
             <h2>5. Data Retention & Account Deletion</h2>
             <p>
-              We retain your account and integration information as long as your account remains active. You can disconnect your Instagram page at any time through our Settings panel, which will immediately invalidate active access tokens. To request permanent deletion of your account and all associated campaign/lead logs, please contact us at support@nex-x.instareach.local.
+              We retain your account and integration information as long as your account remains active. You can disconnect your Instagram page at any time through our Settings panel, which will immediately invalidate active access tokens. To request permanent deletion of your account and all associated campaign/lead logs, please contact us at support@inboxautomationdm.com.
             </p>
 
             <h2>6. Third-Party Services</h2>
@@ -89,7 +89,7 @@ export default function PrivacyPolicy() {
 
             <h2>9. Contact Us</h2>
             <p>
-              If you have any questions or suggestions regarding our Privacy Policy, please contact us at support@nex-x.instareach.local.
+              If you have any questions or suggestions regarding our Privacy Policy, please contact us at support@inboxautomationdm.com.
             </p>
           </div>
         </div>
@@ -99,16 +99,16 @@ export default function PrivacyPolicy() {
       <footer className="lp-footer">
         <div className="lp-footer-logo">
           <div className="lp-logo-icon">
-            <img src="/assets/logo.png" alt="Nex-X" className="lp-logo-img" />
+            <img src="/assets/logo.png" alt="Inbox Automation DM" className="lp-logo-img" />
           </div>
-          <span>Nex-X Insta Reach</span>
+          <span>Inbox Automation DM</span>
         </div>
         <div className="lp-footer-links">
           <Link href="/terms-of-service" className="lp-footer-link">Terms of Service</Link>
           <Link href="/privacy-policy" className="lp-footer-link">Privacy Policy</Link>
         </div>
         <div style={{ fontSize: "12px", color: "var(--text-muted)", fontWeight: 600 }}>
-          &copy; {new Date().getFullYear()} Nex-X Insta Reach. All rights reserved.
+          &copy; {new Date().getFullYear()} Inbox Automation DM. All rights reserved.
         </div>
       </footer>
     </div>

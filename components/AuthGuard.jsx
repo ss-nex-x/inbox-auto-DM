@@ -80,7 +80,7 @@ export default function AuthGuard({ children }) {
           borderTopColor: "var(--accent)", borderRadius: "50%",
           animation: "spin 0.7s linear infinite", marginBottom: 16
         }} />
-        <div style={{ fontWeight: 700, fontSize: 14, letterSpacing: "0.05em" }}>LOADING NEX-X INSTA REACH...</div>
+        <div style={{ fontWeight: 700, fontSize: 14, letterSpacing: "0.05em" }}>LOADING INBOX AUTOMATION DM...</div>
       </div>
     );
   }
@@ -131,11 +131,11 @@ export default function AuthGuard({ children }) {
               display: "flex", alignItems: "center", justifyContent: "center",
               overflow: "hidden",
             }}>
-              <img src="/assets/logo.png" alt="Nex-X" style={{ width: 36, height: 36, objectFit: "contain" }} />
+              <img src="/assets/logo.png" alt="Inbox Automation DM" style={{ width: 36, height: 36, objectFit: "contain" }} />
             </div>
             <div style={{ textAlign: "left" }}>
-              <div style={{ fontWeight: 900, fontSize: 18, letterSpacing: "-0.02em", color: "var(--text-primary)" }}>Nex-X</div>
-              <div style={{ fontWeight: 600, fontSize: 12, color: "var(--text-muted)", letterSpacing: "0.04em" }}>INSTA REACH</div>
+              <div style={{ fontWeight: 900, fontSize: 18, letterSpacing: "-0.02em", color: "var(--text-primary)" }}>Inbox Automation</div>
+              <div style={{ fontWeight: 600, fontSize: 12, color: "var(--text-muted)", letterSpacing: "0.04em" }}>DM PLATFORM</div>
             </div>
           </div>
 
@@ -223,7 +223,7 @@ export default function AuthGuard({ children }) {
           marginTop: 24, fontSize: 12, color: "var(--text-muted)",
           fontWeight: 600, letterSpacing: "0.02em",
         }}>
-          © {new Date().getFullYear()} Nex-X Insta Reach · Secured via Google OAuth
+          © {new Date().getFullYear()} Inbox Automation DM · Secured via Google OAuth
         </div>
       </div>
     );

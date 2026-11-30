@@ -1,1 +1,1 @@
-## Nex-X Spark INstagram Dm Automation 
+## Inbox Automation DM — Instagram Auto-DM Platform

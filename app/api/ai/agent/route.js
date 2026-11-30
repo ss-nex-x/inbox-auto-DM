@@ -7,7 +7,7 @@ import { getAdminDb } from "@/lib/firebaseAdmin";
 
 export const dynamic = "force-dynamic";
 
-const SYSTEM_PROMPT = `You are an expert Instagram business automation assistant for the Nex-X platform.
+const SYSTEM_PROMPT = `You are an expert Instagram business automation assistant for the Inbox Automation DM platform.
 Your job is to help business owners set up their Instagram DM automation by having a friendly conversation.
 
 IMPORTANT RULES:

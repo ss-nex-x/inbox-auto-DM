@@ -65,8 +65,8 @@ async function run() {
           call_to_actions: [
             {
               type: "web_url",
-              title: "Nex-x Spark",
-              url: "https://nexx-66z.pages.dev/"
+              title: "Inbox Automation DM",
+              url: "https://inbox-automation-dm.pages.dev/"
             }
           ]
         }

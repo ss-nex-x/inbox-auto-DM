@@ -49,8 +49,8 @@ export default function Sidebar() {
           ☰
         </button>
         <div className="mobile-logo">
-          <img src="/assets/logo.png" alt="Nex-X" className="mobile-logo-img" />
-          <span className="mobile-logo-text">Nex-X Insta Reach</span>
+          <img src="/assets/logo.png" alt="Inbox Automation DM" className="mobile-logo-img" />
+          <span className="mobile-logo-text">Inbox Automation DM</span>
         </div>
         <div style={{ width: 36 }} /> {/* spacer to center the logo */}
       </div>
@@ -68,10 +68,10 @@ export default function Sidebar() {
         <div className="sidebar-logo" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
             <div className="sidebar-logo-icon">
-              <img src="/assets/logo.png" alt="Nex-X Logo" className="sidebar-logo-img" />
+              <img src="/assets/logo.png" alt="Inbox Automation DM Logo" className="sidebar-logo-img" />
             </div>
             <div>
-              <div className="sidebar-logo-text">Nex-X Insta Reach</div>
+              <div className="sidebar-logo-text">Inbox Automation DM</div>
               <div className="sidebar-logo-sub">Auto-DM Platform</div>
             </div>
           </div>
