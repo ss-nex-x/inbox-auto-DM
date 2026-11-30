@@ -1,5 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Dev only: allow opening the dev server from other devices / the LAN IP
+  // (otherwise Next blocks its dev scripts and the page never hydrates).
+  allowedDevOrigins: ["10.124.180.189"],
+
   // firebase-admin uses Node.js built-ins — exclude from client bundles
   serverExternalPackages: ["firebase-admin"],
 

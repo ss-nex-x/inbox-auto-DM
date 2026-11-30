@@ -1,8 +1,9 @@
 "use client";
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useState, useSyncExternalStore } from "react";
 import { getFirebase } from "@/lib/firebase";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
+import LandingPage from "@/components/LandingPage";
 
 const AuthContext = createContext({
   user: null,
@@ -15,17 +16,31 @@ export function useAuth() {
   return useContext(AuthContext);
 }
 
+// "Was signed in last time" hint, so returning users see a spinner (not the
+// landing page) while Firebase restores their session. Server snapshot = false.
+const SIGNED_IN_HINT = "iadm_signed_in";
+const subscribeNoop = () => () => {};
+function readSignedInHint() {
+  try { return localStorage.getItem(SIGNED_IN_HINT) === "1"; } catch { return false; }
+}
+function writeSignedInHint(on) {
+  try { on ? localStorage.setItem(SIGNED_IN_HINT, "1") : localStorage.removeItem(SIGNED_IN_HINT); } catch {}
+}
+
 export default function AuthGuard({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [authInstance, setAuthInstance] = useState(null);
   const [signingIn, setSigningIn] = useState(false);
 
+  const wasSignedIn = useSyncExternalStore(subscribeNoop, readSignedInHint, () => false);
   const pathname = usePathname();
   const isPublicRoute = pathname === "/terms-of-service" || pathname === "/privacy-policy";
 
   useEffect(() => {
     let unsub = () => {};
+    // Safety net: if Firebase never reports auth state (bad config / network), stop the spinner.
+    const giveUp = setTimeout(() => setLoading(false), 5000);
 
     getFirebase().then(async ({ auth }) => {
       if (!auth) {
@@ -36,21 +51,32 @@ export default function AuthGuard({ children }) {
 
       const { onAuthStateChanged } = await import("firebase/auth");
       unsub = onAuthStateChanged(auth, (usr) => {
+        clearTimeout(giveUp);
+        writeSignedInHint(!!usr);
         setUser(usr);
         setLoading(false);
       });
+    }).catch((err) => {
+      // e.g. invalid/placeholder Firebase config — show the signed-out view instead of spinning forever
+      console.error("Firebase init failed:", err);
+      setLoading(false);
     });
 
-    return () => unsub();
+    return () => { clearTimeout(giveUp); unsub(); };
   }, []);
 
   async function loginWithGoogle() {
-    if (!authInstance) return;
+    // Firebase may still be initialising when the visitor clicks — wait for it.
+    const auth = authInstance || (await getFirebase().catch(() => ({}))).auth;
+    if (!auth) {
+      alert("Login isn't set up yet — add the Firebase keys to .env.local (NEXT_PUBLIC_FIREBASE_*).");
+      return;
+    }
     setSigningIn(true);
     try {
       const { GoogleAuthProvider, signInWithPopup } = await import("firebase/auth");
       const provider = new GoogleAuthProvider();
-      await signInWithPopup(authInstance, provider);
+      await signInWithPopup(auth, provider);
     } catch (err) {
       console.error("Authentication Error:", err);
       alert("Failed to sign in. Please try again.");
@@ -67,6 +93,31 @@ export default function AuthGuard({ children }) {
     } catch (err) {
       console.error("Logout Error:", err);
     }
+  }
+
+  // Signed-out visitors on the home page get the landing page right away —
+  // no waiting on Firebase (returning users get the spinner while their session restores).
+  if (!user && pathname === "/" && !(loading && wasSignedIn)) {
+    return (
+      <LandingPage
+        onLogin={loginWithGoogle}
+        signingIn={signingIn}
+        onDevBypass={
+          process.env.NODE_ENV === "development"
+            ? () => setUser({ uid: "mock-dev-user-id", email: "dev@instareach.local", displayName: "Local Developer" })
+            : undefined
+        }
+      />
+    );
+  }
+
+  // Privacy policy / terms never need auth.
+  if (loading && isPublicRoute) {
+    return (
+      <AuthContext.Provider value={{ user, loading, loginWithGoogle, logout }}>
+        {children}
+      </AuthContext.Provider>
+    );
   }
 
   if (loading) {
