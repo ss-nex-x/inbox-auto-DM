@@ -20,7 +20,7 @@ const STARTER_SUGGESTIONS = [
 
 const INITIAL_MESSAGE = {
   role: "assistant",
-  content: `👋 **Welcome to Inbox Automation DM � AI Business Setup Agent!**
+  content: `👋 **Welcome to Inbox Automation DM — AI Business Setup Agent!**
 
 I'll help you set up your Instagram automation in minutes. Just tell me about your business in **any language** — English, Tamil, Hindi, Telugu, or whatever you're comfortable with!
 
