@@ -1,0 +1,9 @@
+# Cloudflare Pages — wrangler config
+# Enables Node.js compatibility so firebase-admin and other Node built-ins work.
+
+name = "insta-auto-dm"
+compatibility_date = "2024-09-23"
+compatibility_flags = ["nodejs_compat"]
+
+[site]
+bucket = ".vercel/output/static"
