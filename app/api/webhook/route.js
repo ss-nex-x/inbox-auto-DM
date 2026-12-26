@@ -1,7 +1,7 @@
 // ─── Meta Webhook Handler (v3 — node-graph campaign executor) ─────────────────
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebaseAdmin";
-import { sendInstagramDM } from "@/lib/instagram";
+import { sendInstagramDM, buildFollowRequest, parseFollowPayload, isFollowing } from "@/lib/instagram";
 import { searchKnowledgeBase, generateKBReply } from "@/lib/kbAgent";
 
 export const dynamic = "force-dynamic";
@@ -113,6 +113,12 @@ async function processMessaging(msg, recipientId) {
     const payload = msg.postback.payload || "";
     console.log(`[Webhook] Postback received: payload="${payload}" title="${msg.postback.title}"`);
     
+    const follow = parseFollowPayload(payload);
+    if (follow) {
+      await resumeAfterFollow(follow, senderId);
+      return;
+    }
+
     let eventType = "persistent_menu";
     if (payload.startsWith("ICE_BREAKER_")) {
       eventType = "ice_breaker";
@@ -124,6 +130,47 @@ async function processMessaging(msg, recipientId) {
     const eventType   = "dm";
     await runCampaigns({ eventType, commentText, senderId, mediaId: "", recipientId });
   }
+}
+
+/* ────────────────────────────────────────────────────────────────────────────
+   Follow button tapped: check the follow, then continue on the Yes or No path
+   ──────────────────────────────────────────────────────────────────────────── */
+async function resumeAfterFollow({ campaignId, nodeId }, senderId) {
+  const adminDb = getAdminDb();
+  const doc = await adminDb.collection("campaigns").doc(campaignId).get();
+  if (!doc.exists) return;
+  const camp = { id: doc.id, ...doc.data() };
+  if (!camp.active) return;
+
+  const accessToken = await getCampaignToken(adminDb, camp);
+  if (!accessToken) {
+    console.error(`[Webhook] ❌ No access token found for campaign owner: ${camp.ownerId || "legacy"}`);
+    return;
+  }
+
+  // If Instagram can't confirm either way, trust the person rather than block them
+  const following = (await isFollowing(senderId, accessToken)) !== false;
+  console.log(`[Webhook] Follow button tapped: ${following ? "Yes" : "No"} path`);
+
+  // Edges without a Yes/No handle (templates, older campaigns) count as Yes
+  const startIds = (camp.edges || [])
+    .filter(e => e.source === nodeId && (e.sourceHandle !== "out-no") === following)
+    .map(e => e.target);
+
+  if (!following && startIds.length === 0) {
+    // Nothing on the No path: ask again so they still have a button to tap
+    await sendInstagramDM(
+      { id: senderId }, buildFollowRequest(camp.id, nodeId, camp.nodeCfgs?.[nodeId]), accessToken
+    );
+    return;
+  }
+  await executeGraph(camp, { senderId, accessToken, adminDb, startIds });
+}
+
+async function getCampaignToken(adminDb, camp) {
+  // "main" is the legacy settings doc for campaigns saved without an owner
+  const settingsDoc = await adminDb.collection("settings").doc(camp.ownerId || "main").get();
+  return settingsDoc.data()?.igAccessToken || process.env.INSTAGRAM_TOKEN;
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -151,21 +198,7 @@ async function runCampaigns({ eventType, commentText, senderId, mediaId, comment
     console.log(`[Webhook] ✅ Matched campaign: "${camp.name}"`);
     campaignMatched = true;
 
-    // Fetch the correct access token for this campaign's owner
-    const ownerId = camp.ownerId;
-    let accessToken = process.env.INSTAGRAM_TOKEN;
-    if (ownerId) {
-      const settingsDoc = await adminDb.collection("settings").doc(ownerId).get();
-      if (settingsDoc.exists) {
-        accessToken = settingsDoc.data()?.igAccessToken || accessToken;
-      }
-    } else {
-      // Legacy fallback
-      const settingsDoc = await adminDb.collection("settings").doc("main").get();
-      if (settingsDoc.exists) {
-        accessToken = settingsDoc.data()?.igAccessToken || accessToken;
-      }
-    }
+    const accessToken = await getCampaignToken(adminDb, camp);
 
     if (!accessToken) {
       console.error(`[Webhook] ❌ No access token found for campaign owner: ${ownerId || "legacy"}`);
@@ -173,7 +206,7 @@ async function runCampaigns({ eventType, commentText, senderId, mediaId, comment
     }
 
     // Execute the node graph
-    const dmSent = await executeGraph(camp, { senderId, commentText, accessToken, adminDb, commentId });
+    const dmSent = await executeGraph(camp, { senderId, accessToken, adminDb, commentId });
 
     // Log lead + update stats
     await logLead(adminDb, { senderId, commentText, mediaId, camp, dmSent });
@@ -343,7 +376,7 @@ function matchCampaign(camp, { eventType, commentText, mediaId }) {
      camp.edges    = [{ source, target, sourceHandle, targetHandle }]
      camp.nodeCfgs = { [nodeId]: { message, linkLabel, linkUrl, ... } }
    ──────────────────────────────────────────────────────────────────────────── */
-async function executeGraph(camp, { senderId, commentText, accessToken, adminDb, commentId }) {
+async function executeGraph(camp, { senderId, accessToken, adminDb, commentId, startIds }) {
   const nodes    = camp.nodes    || [];
   const edges    = camp.edges    || [];
   const nodeCfgs = camp.nodeCfgs || {};
@@ -356,8 +389,8 @@ async function executeGraph(camp, { senderId, commentText, accessToken, adminDb,
     adj[edge.source].push(edge.target);
   }
 
-  // BFS starting from trigger node
-  const queue   = ["trigger"];
+  // BFS from the trigger node, or from startIds when resuming after a follow button
+  const queue   = startIds ? [...startIds] : ["trigger"];
   const visited = new Set();
 
   while (queue.length > 0) {
@@ -430,7 +463,7 @@ async function executeGraph(camp, { senderId, commentText, accessToken, adminDb,
           await adminDb.collection("webhook_errors").add({
             timestamp: new Date().toISOString(),
             error: err.message,
-            commentId,
+            commentId: commentId || "",
             senderId
           });
         }
@@ -439,21 +472,23 @@ async function executeGraph(camp, { senderId, commentText, accessToken, adminDb,
       }
 
     } else if (node.type === "followNode") {
-      // Send the follow-request lines as a single DM
-      const lines = cfg.lines || [
-        "✨ Before we go ahead",
-        "📸 Following this page = access to exclusive content!",
-        "💡 Once you follow, let me know and we'll proceed.",
-      ];
-      const text = lines.join("\n");
       const recipient = commentId ? { comment_id: commentId } : { id: senderId };
       console.log(`[Webhook] 📨 Sending follow-request DM (recipient: ${JSON.stringify(recipient)})`);
       try {
-        await sendInstagramDM(recipient, text, accessToken);
+        await sendInstagramDM(recipient, buildFollowRequest(camp.id, nodeId, cfg), accessToken);
         dmSent = true;
       } catch (err) {
         console.error(`[Webhook] ❌ Follow DM failed: ${err.message}`);
+        await adminDb.collection("webhook_errors").add({
+          timestamp: new Date().toISOString(),
+          error: err.message,
+          commentId: commentId || "",
+          senderId,
+          type: "follow"
+        });
       }
+      // Stop here: the next steps run when the button is tapped (resumeAfterFollow)
+      continue;
 
     } else if (node.type === "likeNode") {
       // Like the comment — not supported by official Instagram Graph API
@@ -467,7 +502,7 @@ async function executeGraph(camp, { senderId, commentText, accessToken, adminDb,
   }
 
   // Legacy fallback: no nodes/edges, use replyMessage
-  if (!dmSent && camp.replyMessage) {
+  if (!dmSent && !startIds && camp.replyMessage) {
     console.log(`[Webhook] Using legacy replyMessage`);
     try {
       const recipient = commentId ? { comment_id: commentId } : { id: senderId };

@@ -4,7 +4,7 @@
 
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebaseAdmin";
-import { sendInstagramDM } from "@/lib/instagram";
+import { sendInstagramDM, buildFollowRequest } from "@/lib/instagram";
 
 export const dynamic = "force-dynamic";
 
@@ -270,11 +270,13 @@ export async function POST(req) {
         if (!dryRun && tokenOk) {
           try {
             const recipient = commentId ? { comment_id: commentId } : { id: effectiveSenderId };
-            await sendInstagramDM(recipient, lines.join("\n"), accessToken);
+            await sendInstagramDM(recipient, buildFollowRequest(camp.id, nodeId, cfg), accessToken);
             action.dmSent = true;
           } catch (err) { action.error = err.message; }
         }
         actions.push(action);
+        // Live sends wait for the button tap; a dry run still lists the later steps
+        if (!dryRun) continue;
       }
 
       for (const child of (adj[nodeId] || [])) {

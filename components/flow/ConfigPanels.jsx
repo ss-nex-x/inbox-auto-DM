@@ -318,13 +318,14 @@ export function FollowPanel({ cfg, onChange, onClose }) {
         </div>
         <div className="form-group">
           <label className="form-label" htmlFor="follow-btn">Button text</label>
-          <input id="follow-btn" className="form-input" placeholder="I'm Following"
+          <input id="follow-btn" className="form-input" placeholder="I'm Following" maxLength={20}
             value={cfg.btnLabel ?? "I'm Following"} onChange={e => set("btnLabel", e.target.value)}/>
         </div>
         <div className="cfg-section-label" style={{marginTop:16}}>What happens next</div>
         <div className="cfg-hint" style={{marginBottom:8}}>
+          When they tap the button, we check if they follow you.
           Drag from the <strong>green dot (Yes)</strong> to the message followers should get,
-          and from the <strong>red dot (No)</strong> to the message for everyone else.
+          and from the <strong>red dot (No)</strong> to the message for everyone else. With no red path, we ask them to follow again.
         </div>
         <div className="cfg-nav-row"><button className="cfg-next cfg-done" onClick={onClose}>Done</button></div>
       </div>
