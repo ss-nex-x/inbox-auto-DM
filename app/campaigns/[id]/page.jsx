@@ -440,7 +440,6 @@ function BuilderInner() {
           <span className="topbar-actions-label">Add a step</span>
           <button className="add-node-btn add-node-msg"    onClick={() => addActionNode("message")}>Message</button>
           <button className="add-node-btn add-node-follow" onClick={() => addActionNode("follow")}>Ask to follow</button>
-          <button className="add-node-btn add-node-like"   onClick={() => addActionNode("like")}>Like</button>
         </div>
 
         <div className="builder-spacer" style={{ flex:1 }}/>
