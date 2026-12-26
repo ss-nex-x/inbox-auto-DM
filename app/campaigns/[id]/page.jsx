@@ -11,6 +11,7 @@ import {
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
 
+import { DEFAULT_COMMENT_REPLIES } from "@/lib/commentReplies";
 import { TriggerNode, MessageNode, FollowNode, LikeNode } from "@/components/flow/FlowNodes";
 import { TriggerPanel, MessagePanel, FollowPanel } from "@/components/flow/ConfigPanels";
 import { getFirebase } from "@/lib/firebase";
@@ -35,12 +36,8 @@ const DEFAULT_TRIG = {
   mediaScope: "all",
   mediaId: "",
   mediaPosition: 3,
-  commentReplyEnabled: false,
-  commentReplies: [
-    "Thanks for your comment! 🙏",
-    "We appreciate your support! ❤️",
-    "Feel free to DM us for more info.",
-  ],
+  commentReplyEnabled: true,
+  commentReplies: DEFAULT_COMMENT_REPLIES,
 };
 
 /* ─── Builder inner ───────────────────────────────────────────────────── */

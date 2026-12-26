@@ -1,7 +1,7 @@
 // ─── Meta Webhook Handler (v3 — node-graph campaign executor) ─────────────────
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebaseAdmin";
-import { sendInstagramDM, buildFollowRequest, parseFollowPayload, isFollowing } from "@/lib/instagram";
+import { sendInstagramDM, replyToComment, buildFollowRequest, parseFollowPayload, isFollowing } from "@/lib/instagram";
 import { searchKnowledgeBase, generateKBReply } from "@/lib/kbAgent";
 
 export const dynamic = "force-dynamic";
@@ -96,6 +96,7 @@ async function processChange(change, recipientId) {
   }
 
   if (!eventType || !senderId) return;
+  if (senderId === recipientId) return; // our own comment or public reply
   await runCampaigns({ eventType, commentText, senderId, mediaId, commentId, recipientId });
 }
 
@@ -167,6 +168,25 @@ async function resumeAfterFollow({ campaignId, nodeId }, senderId) {
   await executeGraph(camp, { senderId, accessToken, adminDb, startIds });
 }
 
+/* Replies say "check your DM", so stay quiet when the DM did not go out */
+async function postPublicReply(adminDb, camp, { commentId, senderId, accessToken, dmSent }) {
+  const replies = Array.isArray(camp.commentReplies) ? camp.commentReplies.filter(r => r?.trim()) : [];
+  if (!camp.commentReplyEnabled || !commentId || !dmSent || replies.length === 0) return;
+  try {
+    await replyToComment(commentId, replies[Math.floor(Math.random() * replies.length)], accessToken);
+    console.log(`[Webhook] 💬 Public reply posted on comment ${commentId}`);
+  } catch (err) {
+    console.error(`[Webhook] ❌ Public reply failed: ${err.message}`);
+    await adminDb.collection("webhook_errors").add({
+      timestamp: new Date().toISOString(),
+      error: err.message,
+      commentId,
+      senderId,
+      type: "comment_reply"
+    });
+  }
+}
+
 async function getCampaignToken(adminDb, camp) {
   // "main" is the legacy settings doc for campaigns saved without an owner
   const settingsDoc = await adminDb.collection("settings").doc(camp.ownerId || "main").get();
@@ -185,6 +205,14 @@ async function runCampaigns({ eventType, commentText, senderId, mediaId, comment
   const snap     = await adminDb.collection("campaigns").where("active", "==", true).get();
   const campaigns = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
+  // Our own public replies can come back as comments; answering them would loop forever
+  if (eventType === "comment" && campaigns.some(c =>
+    Array.isArray(c.commentReplies) && c.commentReplies.some(r => r?.trim() === commentText.trim())
+  )) {
+    console.log("[Webhook] Comment is one of our own public replies, skipping.");
+    return;
+  }
+
   let campaignMatched = false;
 
   for (const camp of campaigns) {
@@ -201,12 +229,13 @@ async function runCampaigns({ eventType, commentText, senderId, mediaId, comment
     const accessToken = await getCampaignToken(adminDb, camp);
 
     if (!accessToken) {
-      console.error(`[Webhook] ❌ No access token found for campaign owner: ${ownerId || "legacy"}`);
+      console.error(`[Webhook] ❌ No access token found for campaign owner: ${camp.ownerId || "legacy"}`);
       continue;
     }
 
     // Execute the node graph
     const dmSent = await executeGraph(camp, { senderId, accessToken, adminDb, commentId });
+    if (eventType === "comment") await postPublicReply(adminDb, camp, { commentId, senderId, accessToken, dmSent });
 
     // Log lead + update stats
     await logLead(adminDb, { senderId, commentText, mediaId, camp, dmSent });

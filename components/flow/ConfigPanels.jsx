@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ReelField } from "./ReelPicker";
+import { DEFAULT_COMMENT_REPLIES } from "@/lib/commentReplies";
 
 const TRIGGER_TYPES = [
   { id:"comment",         icon:"💬", label:"Comment",        desc:"Trigger when someone comments on your post/reel" },
@@ -35,6 +36,7 @@ export function TriggerPanel({ cfg, onChange, onClose, library }) {
     const v = rpInput.trim();
     if (v) { set("commentReplies", [...cfg.commentReplies, v]); setRpInput(""); }
   }
+  const missingDefaults = DEFAULT_COMMENT_REPLIES.filter(r => !cfg.commentReplies.includes(r));
   function delReply(i) { set("commentReplies", cfg.commentReplies.filter((_, j) => j !== i)); }
 
   // Only ask what applies: menu and ice-breaker taps have no text to match,
@@ -187,7 +189,7 @@ export function TriggerPanel({ cfg, onChange, onClose, library }) {
         {step === 4 && (
           <>
             <div className="cfg-section-label">Reply under the comment too?</div>
-            <div className="cfg-hint">A short public reply, in addition to the DM.</div>
+            <div className="cfg-hint">A short public reply, posted once the DM is sent.</div>
             <div className="cfg-toggle-row">
               <div>
                 <div className="cfg-toggle-title">Public reply</div>
@@ -220,6 +222,12 @@ export function TriggerPanel({ cfg, onChange, onClose, library }) {
                     onKeyDown={e => e.key==="Enter" && addReply()}/>
                   <button className="btn btn-primary btn-sm" onClick={addReply}>+ Add</button>
                 </div>
+                {missingDefaults.length > 0 && (
+                  <button className="btn btn-secondary btn-sm" style={{marginTop:10}}
+                    onClick={() => set("commentReplies", [...cfg.commentReplies, ...missingDefaults])}>
+                    Add ready-made Tanglish replies
+                  </button>
+                )}
               </>
             )}
             {nav()}
