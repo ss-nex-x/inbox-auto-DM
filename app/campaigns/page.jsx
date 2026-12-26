@@ -102,6 +102,7 @@ export default function CampaignsPage() {
                   <th>Name</th>
                   <th>Starts from</th>
                   <th>Status</th>
+                  <th>Link clicks</th>
                   <th>Last updated</th>
                   <th>Actions</th>
                 </tr>
@@ -129,6 +130,9 @@ export default function CampaignsPage() {
                         <span className={`badge ${camp.active ? "badge-green" : ""}`}>
                           {camp.active ? "Active" : "Paused"}
                         </span>
+                      </td>
+                      <td data-label="Link clicks" style={{ fontSize:13 }}>
+                        {camp.linkClicks ? `${camp.linkClicks} (${camp.linkPeople || 0} ${camp.linkPeople === 1 ? "person" : "people"})` : "0"}
                       </td>
                       <td data-label="Last updated" style={{ fontSize:13 }}>
                         {updated ? new Date(updated).toLocaleString("en-IN", { dateStyle:"medium", timeStyle:"short" }) : "—"}

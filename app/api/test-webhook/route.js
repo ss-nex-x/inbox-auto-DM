@@ -4,7 +4,8 @@
 
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebaseAdmin";
-import { sendInstagramDM, buildFollowRequest } from "@/lib/instagram";
+import { sendInstagramDM, buildFollowRequest, getPersonName } from "@/lib/instagram";
+import { usesName, personalizeCfg } from "@/lib/personalize";
 
 export const dynamic = "force-dynamic";
 
@@ -211,7 +212,10 @@ export async function POST(req) {
 
       const node = nodes.find(n => n.id === nodeId);
       if (!node) continue;
-      const cfg = nodeCfgs[nodeId] || {};
+      let cfg = nodeCfgs[nodeId] || {};
+      if (!dryRun && tokenOk && usesName(cfg)) {
+        cfg = personalizeCfg(cfg, await getPersonName(effectiveSenderId, accessToken));
+      }
 
       if (node.type === "messageNode") {
         const action = { nodeId, type: "message", text: cfg.message || "(EMPTY — no message set!)", link: cfg.linkUrl || null };

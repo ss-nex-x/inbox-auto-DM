@@ -284,6 +284,8 @@ export default function Analytics() {
         triggers: totalTriggers,
         dmsSent,
         successRate,
+        linkClicks: camp.linkClicks || 0,
+        linkPeople: camp.linkPeople || 0,
       };
     }).sort((a, b) => b.triggers - a.triggers);
   }, [campaigns, filteredLeads]);
@@ -655,6 +657,8 @@ export default function Analytics() {
                           <th style={{ textAlign: "right" }}>Total Triggers</th>
                           <th style={{ textAlign: "right" }}>Successful DMs</th>
                           <th style={{ textAlign: "right" }}>Conversion Rate</th>
+                          <th style={{ textAlign: "right" }}>Link clicks (all time)</th>
+                          <th style={{ textAlign: "right" }}>People who clicked (all time)</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -697,6 +701,8 @@ export default function Analytics() {
                             <td data-label="Triggers" style={{ textAlign: "right" }}>{c.triggers}</td>
                             <td data-label="DMs sent" style={{ textAlign: "right", color: "var(--green)" }}>{c.dmsSent}</td>
                             <td data-label="Conversion" style={{ textAlign: "right", fontWeight: 700 }}>{c.successRate}%</td>
+                            <td data-label="Link clicks (all time)" style={{ textAlign: "right" }}>{c.linkClicks}</td>
+                            <td data-label="People who clicked (all time)" style={{ textAlign: "right" }}>{c.linkPeople}</td>
                           </tr>
                         ))}
                       </tbody>

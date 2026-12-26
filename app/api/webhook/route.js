@@ -1,7 +1,9 @@
 // ─── Meta Webhook Handler (v3 — node-graph campaign executor) ─────────────────
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebaseAdmin";
-import { sendInstagramDM, replyToComment, buildFollowRequest, parseFollowPayload, isFollowing } from "@/lib/instagram";
+import { sendInstagramDM, replyToComment, buildFollowRequest, parseFollowPayload, isFollowing, getPersonName } from "@/lib/instagram";
+import { fillName, usesName, personalizeCfg } from "@/lib/personalize";
+import { normalizeUrl, trackedUrl } from "@/lib/links";
 import { searchKnowledgeBase, generateKBReply } from "@/lib/kbAgent";
 
 export const dynamic = "force-dynamic";
@@ -80,6 +82,7 @@ async function processChange(change, recipientId) {
   let senderId    = "";
   let mediaId     = "";
   let commentId   = "";
+  const username  = value?.from?.username || "";
 
   if (field === "comments" || field === "mentions") {
     eventType   = "comment";
@@ -97,7 +100,7 @@ async function processChange(change, recipientId) {
 
   if (!eventType || !senderId) return;
   if (senderId === recipientId) return; // our own comment or public reply
-  await runCampaigns({ eventType, commentText, senderId, mediaId, commentId, recipientId });
+  await runCampaigns({ eventType, commentText, senderId, mediaId, commentId, recipientId, username });
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -160,20 +163,21 @@ async function resumeAfterFollow({ campaignId, nodeId }, senderId) {
 
   if (!following && startIds.length === 0) {
     // Nothing on the No path: ask again so they still have a button to tap
-    await sendInstagramDM(
-      { id: senderId }, buildFollowRequest(camp.id, nodeId, camp.nodeCfgs?.[nodeId]), accessToken
-    );
+    const raw = camp.nodeCfgs?.[nodeId] || {};
+    const cfg = usesName(raw) ? personalizeCfg(raw, await getPersonName(senderId, accessToken)) : raw;
+    await sendInstagramDM({ id: senderId }, buildFollowRequest(camp.id, nodeId, cfg), accessToken);
     return;
   }
   await executeGraph(camp, { senderId, accessToken, adminDb, startIds });
 }
 
 /* Replies say "check your DM", so stay quiet when the DM did not go out */
-async function postPublicReply(adminDb, camp, { commentId, senderId, accessToken, dmSent }) {
+async function postPublicReply(adminDb, camp, { commentId, senderId, accessToken, dmSent, username }) {
   const replies = Array.isArray(camp.commentReplies) ? camp.commentReplies.filter(r => r?.trim()) : [];
   if (!camp.commentReplyEnabled || !commentId || !dmSent || replies.length === 0) return;
   try {
-    await replyToComment(commentId, replies[Math.floor(Math.random() * replies.length)], accessToken);
+    const reply = replies[Math.floor(Math.random() * replies.length)];
+    await replyToComment(commentId, fillName(reply, username && `@${username}`), accessToken);
     console.log(`[Webhook] 💬 Public reply posted on comment ${commentId}`);
   } catch (err) {
     console.error(`[Webhook] ❌ Public reply failed: ${err.message}`);
@@ -196,7 +200,7 @@ async function getCampaignToken(adminDb, camp) {
 /* ────────────────────────────────────────────────────────────────────────────
    Core: find matching campaigns and execute their node graphs
    ──────────────────────────────────────────────────────────────────────────── */
-async function runCampaigns({ eventType, commentText, senderId, mediaId, commentId, recipientId }) {
+async function runCampaigns({ eventType, commentText, senderId, mediaId, commentId, recipientId, username }) {
   console.log(`[Webhook] Event: ${eventType} | sender: ${senderId} | text: "${commentText}" | mediaId: "${mediaId}" | commentId: "${commentId}" | recipientId: "${recipientId}"`);
 
   const adminDb  = getAdminDb();
@@ -234,8 +238,8 @@ async function runCampaigns({ eventType, commentText, senderId, mediaId, comment
     }
 
     // Execute the node graph
-    const dmSent = await executeGraph(camp, { senderId, accessToken, adminDb, commentId });
-    if (eventType === "comment") await postPublicReply(adminDb, camp, { commentId, senderId, accessToken, dmSent });
+    const dmSent = await executeGraph(camp, { senderId, accessToken, adminDb, commentId, username });
+    if (eventType === "comment") await postPublicReply(adminDb, camp, { commentId, senderId, accessToken, dmSent, username });
 
     // Log lead + update stats
     await logLead(adminDb, { senderId, commentText, mediaId, camp, dmSent });
@@ -405,11 +409,16 @@ function matchCampaign(camp, { eventType, commentText, mediaId }) {
      camp.edges    = [{ source, target, sourceHandle, targetHandle }]
      camp.nodeCfgs = { [nodeId]: { message, linkLabel, linkUrl, ... } }
    ──────────────────────────────────────────────────────────────────────────── */
-async function executeGraph(camp, { senderId, accessToken, adminDb, commentId, startIds }) {
+async function executeGraph(camp, { senderId, accessToken, adminDb, commentId, startIds, username }) {
   const nodes    = camp.nodes    || [];
   const edges    = camp.edges    || [];
   const nodeCfgs = camp.nodeCfgs || {};
   let   dmSent   = false;
+
+  // Only look the name up when a message uses it
+  const name = Object.values(nodeCfgs).some(c => usesName(c || {}))
+    ? await getPersonName(senderId, accessToken, username)
+    : "";
 
   // Build adjacency map: nodeId → [targetNodeId]
   const adj = {};
@@ -430,7 +439,7 @@ async function executeGraph(camp, { senderId, accessToken, adminDb, commentId, s
     const node = nodes.find(n => n.id === nodeId);
     if (!node) continue;
 
-    const cfg = nodeCfgs[nodeId] || {};
+    const cfg = personalizeCfg(nodeCfgs[nodeId] || {}, name);
 
     if (node.type === "messageNode") {
       const text = cfg.message || "";
@@ -441,19 +450,13 @@ async function executeGraph(camp, { senderId, accessToken, adminDb, commentId, s
           if (cfg.linkLabel && cfg.linkUrl) {
             // Send Generic Template for a rich Card UI
             const cardTitle = (cfg.cardTitle || "Here is your link!").slice(0, 80);
-            let safeLinkUrl = cfg.linkUrl.trim();
-            if (safeLinkUrl.startsWith("htttps://")) {
-              safeLinkUrl = safeLinkUrl.replace("htttps://", "https://");
-            } else if (!safeLinkUrl.startsWith("http://") && !safeLinkUrl.startsWith("https://")) {
-              safeLinkUrl = "https://" + safeLinkUrl;
-            }
 
             const element = {
               title: cardTitle,
               buttons: [
                 {
                   type: "web_url",
-                  url: safeLinkUrl,
+                  url: trackedUrl(camp.id, nodeId, senderId) || normalizeUrl(cfg.linkUrl),
                   title: cfg.linkLabel.slice(0, 20)
                 }
               ]

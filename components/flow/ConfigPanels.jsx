@@ -243,6 +243,26 @@ function Count({ value, max, note }) {
   return <div className={`form-hint ${n > max ? "cfg-warn" : ""}`}>{note ? `${note} ` : ""}{n}/{max}</div>;
 }
 
+/* Adds {name}, which becomes the person's name when the message is sent */
+function AddName({ value, inputId, onInsert }) {
+  function insert() {
+    const el = document.getElementById(inputId);
+    const text = value || "";
+    const at = el?.selectionStart ?? text.length;
+    const end = el?.selectionEnd ?? at;
+    onInsert(`${text.slice(0, at)}{name}${text.slice(end)}`);
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(at + 6, at + 6); });
+  }
+  return (
+    <div style={{marginTop:8}}>
+      <button type="button" className="btn btn-secondary btn-sm" onClick={insert}>+ Add their name</button>
+      {/\{name\}/i.test(value || "") && (
+        <div className="form-hint">{"{name}"} becomes their name, like Priya. For a first comment, Instagram may only give us their username.</div>
+      )}
+    </div>
+  );
+}
+
 /* ── Message Node Panel ───────────────────────────────────────────────── */
 export function MessagePanel({ cfg, onChange, onClose }) {
   function set(k, v) { onChange({ ...cfg, [k]: v }); }
@@ -262,6 +282,7 @@ export function MessagePanel({ cfg, onChange, onClose }) {
           <label className="form-label" htmlFor="msg-text">Message</label>
           <textarea id="msg-text" className="form-textarea" rows={5} placeholder={"Hey 👋 Here's your link!"}
             value={cfg.message||""} onChange={e => set("message", e.target.value)}/>
+          <AddName value={cfg.message} inputId="msg-text" onInsert={v => set("message", v)}/>
           {hasButton && <Count value={cfg.message} max={80} note="With a button, Instagram shows only the first 80 characters."/>}
         </div>
 
@@ -323,6 +344,7 @@ export function FollowPanel({ cfg, onChange, onClose }) {
           <label className="form-label" htmlFor="follow-text">Message asking them to follow</label>
           <textarea id="follow-text" className="form-textarea" rows={6} value={lines.join("\n")}
             onChange={e => set("lines", e.target.value.split("\n"))}/>
+          <AddName value={lines.join("\n")} inputId="follow-text" onInsert={v => set("lines", v.split("\n"))}/>
         </div>
         <div className="form-group">
           <label className="form-label" htmlFor="follow-btn">Button text</label>
