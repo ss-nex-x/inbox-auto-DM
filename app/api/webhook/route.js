@@ -1,7 +1,7 @@
 // ─── Meta Webhook Handler (v3 — node-graph campaign executor) ─────────────────
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebaseAdmin";
-import { sendInstagramDM, replyToComment, buildFollowRequest, parseFollowPayload, isFollowing, getPersonName } from "@/lib/instagram";
+import { sendInstagramDM, replyToComment, buildFollowRequest, parseFollowPayload, isFollowing, getPersonName, getOwnUsername } from "@/lib/instagram";
 import { fillName, usesName, personalizeCfg } from "@/lib/personalize";
 import { normalizeUrl, trackedUrl } from "@/lib/links";
 import { searchKnowledgeBase, generateKBReply } from "@/lib/kbAgent";
@@ -165,7 +165,10 @@ async function resumeAfterFollow({ campaignId, nodeId }, senderId) {
     // Nothing on the No path: ask again so they still have a button to tap
     const raw = camp.nodeCfgs?.[nodeId] || {};
     const cfg = usesName(raw) ? personalizeCfg(raw, await getPersonName(senderId, accessToken)) : raw;
-    await sendInstagramDM({ id: senderId }, buildFollowRequest(camp.id, nodeId, cfg), accessToken);
+    const username = await getProfileUsername(adminDb, camp, accessToken);
+    await sendInstagramDM(
+      { id: senderId }, buildFollowRequest(camp.id, nodeId, cfg, { username, retry: true }), accessToken
+    );
     return;
   }
   await executeGraph(camp, { senderId, accessToken, adminDb, startIds });
@@ -192,9 +195,18 @@ async function postPublicReply(adminDb, camp, { commentId, senderId, accessToken
 }
 
 async function getCampaignToken(adminDb, camp) {
+  return (await getCampaignSettings(adminDb, camp))?.igAccessToken || process.env.INSTAGRAM_TOKEN;
+}
+
+async function getCampaignSettings(adminDb, camp) {
   // "main" is the legacy settings doc for campaigns saved without an owner
-  const settingsDoc = await adminDb.collection("settings").doc(camp.ownerId || "main").get();
-  return settingsDoc.data()?.igAccessToken || process.env.INSTAGRAM_TOKEN;
+  return (await adminDb.collection("settings").doc(camp.ownerId || "main").get()).data();
+}
+
+/* Whose profile the "Follow us" button opens */
+async function getProfileUsername(adminDb, camp, accessToken) {
+  const settings = await getCampaignSettings(adminDb, camp);
+  return (settings?.igAccessToken && settings.igUsername) || getOwnUsername(accessToken);
 }
 
 /* ────────────────────────────────────────────────────────────────────────────
@@ -507,7 +519,8 @@ async function executeGraph(camp, { senderId, accessToken, adminDb, commentId, s
       const recipient = commentId ? { comment_id: commentId } : { id: senderId };
       console.log(`[Webhook] 📨 Sending follow-request DM (recipient: ${JSON.stringify(recipient)})`);
       try {
-        await sendInstagramDM(recipient, buildFollowRequest(camp.id, nodeId, cfg), accessToken);
+        const profile = await getProfileUsername(adminDb, camp, accessToken);
+        await sendInstagramDM(recipient, buildFollowRequest(camp.id, nodeId, cfg, { username: profile }), accessToken);
         dmSent = true;
       } catch (err) {
         console.error(`[Webhook] ❌ Follow DM failed: ${err.message}`);

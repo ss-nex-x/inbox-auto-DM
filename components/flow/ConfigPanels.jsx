@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ReelField } from "./ReelPicker";
+import { DEFAULT_FOLLOW_RETRY } from "@/lib/instagram";
 import { DEFAULT_COMMENT_REPLIES } from "@/lib/commentReplies";
 
 const TRIGGER_TYPES = [
@@ -347,9 +348,16 @@ export function FollowPanel({ cfg, onChange, onClose }) {
           <AddName value={lines.join("\n")} inputId="follow-text" onInsert={v => set("lines", v.split("\n"))}/>
         </div>
         <div className="form-group">
-          <label className="form-label" htmlFor="follow-btn">Button text</label>
+          <label className="form-label" htmlFor="follow-btn">Confirm button text</label>
           <input id="follow-btn" className="form-input" placeholder="I'm Following" maxLength={20}
             value={cfg.btnLabel ?? "I'm Following"} onChange={e => set("btnLabel", e.target.value)}/>
+          <div className="form-hint">A &quot;Follow us&quot; button that opens your profile is added above it.</div>
+        </div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="follow-retry">Message if they haven&apos;t followed yet</label>
+          <textarea id="follow-retry" className="form-textarea" rows={4}
+            value={cfg.retryText ?? DEFAULT_FOLLOW_RETRY} onChange={e => set("retryText", e.target.value)}/>
+          <div className="form-hint">Sent with both buttons again. Not used if you connect the red dot.</div>
         </div>
         <div className="cfg-section-label" style={{marginTop:16}}>What happens next</div>
         <div className="cfg-hint" style={{marginBottom:8}}>

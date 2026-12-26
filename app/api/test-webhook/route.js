@@ -4,7 +4,7 @@
 
 import { NextResponse } from "next/server";
 import { getAdminDb } from "@/lib/firebaseAdmin";
-import { sendInstagramDM, buildFollowRequest, getPersonName } from "@/lib/instagram";
+import { sendInstagramDM, buildFollowRequest, getPersonName, getOwnUsername } from "@/lib/instagram";
 import { usesName, personalizeCfg } from "@/lib/personalize";
 
 export const dynamic = "force-dynamic";
@@ -274,7 +274,7 @@ export async function POST(req) {
         if (!dryRun && tokenOk) {
           try {
             const recipient = commentId ? { comment_id: commentId } : { id: effectiveSenderId };
-            await sendInstagramDM(recipient, buildFollowRequest(camp.id, nodeId, cfg), accessToken);
+            await sendInstagramDM(recipient, buildFollowRequest(camp.id, nodeId, cfg, { username: await getOwnUsername(accessToken) }), accessToken);
             action.dmSent = true;
           } catch (err) { action.error = err.message; }
         }

@@ -148,6 +148,7 @@ export function FollowNode({ data, selected, isConnectable }) {
       </div>
       <div className="fn-body" onClick={data.onOpen} style={{ cursor: "pointer" }}>
         {lines.map((l, i) => <div key={i} className="fn-follow-line">{l}</div>)}
+        <div className="fn-follow-btn" style={{ marginBottom: 6 }}>Follow us</div>
         <div className="fn-follow-btn">✓ {data.btnLabel || "I'm Following"}</div>
         {/* Branch labels */}
         <div style={{ display:"flex", justifyContent:"flex-end", gap:6, marginTop:8 }}>
