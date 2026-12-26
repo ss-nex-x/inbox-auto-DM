@@ -162,13 +162,13 @@ export default function ReelAnalyticsPage() {
         <main className="page-content">
           <div className="page-header">
             <div>
-              <h1 className="page-title">Reel Analytics</h1>
+              <h1 className="page-title">Reel analytics</h1>
               <p className="page-sub">Auto-fetch reach, views & growth data from your reels</p>
             </div>
           </div>
           <div className="card" style={{ textAlign: "center", padding: "80px 40px" }}>
             <div style={{ fontSize: 56, marginBottom: 20 }}>📡</div>
-            <div style={{ fontWeight: 800, fontSize: 22, marginBottom: 10 }}>Instagram Not Connected</div>
+            <div style={{ fontWeight: 700, fontSize: 22, marginBottom: 10 }}>Instagram Not Connected</div>
             <p style={{ color: "var(--text-muted)", marginBottom: 28, maxWidth: 400, margin: "0 auto 28px" }}>
               Connect your Instagram Business account to automatically fetch reel analytics — reach, views, follower vs non-follower breakdown, and growth data.
             </p>
@@ -190,7 +190,7 @@ export default function ReelAnalyticsPage() {
         {/* Header */}
         <div className="page-header">
           <div>
-            <h1 className="page-title">Reel Analytics</h1>
+            <h1 className="page-title">Reel analytics</h1>
             <p className="page-sub">
               {igUsername ? `@${igUsername} · ` : ""}Auto-fetched from Instagram · {reels.length} reels tracked
             </p>
@@ -246,7 +246,7 @@ export default function ReelAnalyticsPage() {
               <div style={{ background: "rgba(251,146,60,0.1)", border: "2px solid #fb923c", borderRadius: 10, padding: "14px 18px", marginBottom: 20, display: "flex", gap: 12, alignItems: "flex-start" }}>
                 <span style={{ fontSize: 20, flexShrink: 0 }}>⚠️</span>
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: 13, color: "#fb923c", marginBottom: 4 }}>Plays showing 0 — Limited API permissions</div>
+                  <div style={{ fontWeight: 700, fontSize: 13, color: "var(--orange)", marginBottom: 4 }}>Plays showing 0 — Limited API permissions</div>
                   <div style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.6 }}>
                     Instagram's <strong>plays / video views</strong> metric requires the <code>instagram_manage_insights</code> permission scope, which is only available on <strong>Business or Creator accounts</strong> linked to a Facebook Page. Your account's likes and comments are working correctly. To unlock full insights, reconnect via a Business account.
                   </div>
@@ -279,7 +279,7 @@ export default function ReelAnalyticsPage() {
             {/* Best Reel Banner */}
             {stats.bestReel && (
               <div className="card" style={{ marginBottom: 20, padding: "14px 20px", display: "flex", alignItems: "center", gap: 16, borderLeft: "4px solid var(--accent)" }}>
-                <div style={{ width: 52, height: 52, borderRadius: 10, overflow: "hidden", flexShrink: 0, border: "2px solid #000", background: "#222" }}>
+                <div style={{ width: 52, height: 52, borderRadius: 10, overflow: "hidden", flexShrink: 0, border: "1px solid var(--border)", background: "#222" }}>
                   {stats.bestReel.thumbnail ? (
                     <img src={stats.bestReel.thumbnail} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                   ) : (
@@ -288,7 +288,7 @@ export default function ReelAnalyticsPage() {
                 </div>
                 <div style={{ flex: 1 }}>
                   <div style={{ fontSize: 11, fontWeight: 700, color: "var(--accent)", letterSpacing: "0.08em", marginBottom: 2 }}>🏆 BEST PERFORMING REEL</div>
-                  <div style={{ fontWeight: 800, fontSize: 15 }}>{stats.bestReel.title}</div>
+                  <div style={{ fontWeight: 700, fontSize: 15 }}>{stats.bestReel.title}</div>
                   <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2 }}>
                     {fmtNum(stats.bestReel.views)} plays · {stats.bestReel.newFollowers || 0} new followers · {stats.bestReel.datePosted}
                   </div>
@@ -318,7 +318,7 @@ export default function ReelAnalyticsPage() {
             {reels.length === 0 && !error && (
               <div className="card" style={{ textAlign: "center", padding: 80 }}>
                 <div style={{ fontSize: 48, marginBottom: 16 }}>🎬</div>
-                <div style={{ fontWeight: 800, fontSize: 18, marginBottom: 8 }}>No Reels Found</div>
+                <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 8 }}>No Reels Found</div>
                 <p style={{ color: "var(--text-muted)", marginBottom: 20 }}>
                   No reels were found on your connected Instagram account, or your token may have expired.
                 </p>
@@ -342,7 +342,7 @@ export default function ReelAnalyticsPage() {
                     <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
 
                       {/* Thumbnail */}
-                      <div style={{ width: 80, height: 80, borderRadius: 12, overflow: "hidden", flexShrink: 0, border: "2.5px solid #000", background: "#222", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                      <div style={{ width: 80, height: 80, borderRadius: 12, overflow: "hidden", flexShrink: 0, border: "1px solid var(--border)", background: "#222", display: "flex", alignItems: "center", justifyContent: "center" }}>
                         {reel.thumbnail ? (
                           <img src={reel.thumbnail} alt={reel.title} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
                         ) : (
@@ -354,11 +354,11 @@ export default function ReelAnalyticsPage() {
                       <div style={{ flex: 1, minWidth: 220 }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
                           <div>
-                            <div style={{ fontWeight: 800, fontSize: 15, lineHeight: 1.3 }}>{reel.title}</div>
+                            <div style={{ fontWeight: 700, fontSize: 15, lineHeight: 1.3 }}>{reel.title}</div>
                             <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 3 }}>Posted: {reel.datePosted || "—"}</div>
                           </div>
                           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                            <span style={{ background: "rgba(245,196,0,0.15)", border: "1.5px solid var(--accent)", borderRadius: 6, padding: "3px 10px", fontSize: 11, fontWeight: 800, color: "#000" }}>
+                            <span style={{ background: "rgba(245,196,0,0.15)", border: "1.5px solid var(--accent)", borderRadius: 6, padding: "3px 10px", fontSize: 11, fontWeight: 700, color: "#000" }}>
                               📈 Growth Score: {growthScore}
                             </span>
                             {reel.permalink && (
@@ -376,7 +376,7 @@ export default function ReelAnalyticsPage() {
                             { icon: <FiHeart size={13} />, label: "Likes", val: fmtNum(reel.likes), color: "#db2777" },
                             { icon: <FiMessageCircle size={13} />, label: "Comments", val: fmtNum(reel.comments), color: "#7c3aed" },
                             { icon: <FiShare2 size={13} />, label: "Shares", val: fmtNum(reel.shares), color: "#059669" },
-                            { icon: <FiBookmark size={13} />, label: "Saves", val: fmtNum(reel.saves), color: "#fb923c" },
+                            { icon: <FiBookmark size={13} />, label: "Saves", val: fmtNum(reel.saves), color: "var(--orange)" },
                             { icon: <FiUserPlus size={13} />, label: "New Followers", val: reel.newFollowers || 0, color: "#06b6d4" },
                           ].map(m => (
                             <div key={m.label} style={{ display: "flex", flexDirection: "column", alignItems: "center", minWidth: 58 }}>
@@ -399,7 +399,7 @@ export default function ReelAnalyticsPage() {
                                 <span style={{ color: "#059669" }}>■ Non-Followers {nonFollowerPct.toFixed(0)}%</span>
                               </span>
                             </div>
-                            <div style={{ height: 14, borderRadius: 7, overflow: "hidden", border: "2px solid #000", display: "flex", boxShadow: "2px 2px 0 #000" }}>
+                            <div style={{ height: 14, borderRadius: 7, overflow: "hidden", border: "1px solid var(--border)", display: "flex", boxShadow: "var(--shadow-sm)" }}>
                               <div
                                 style={{ width: `${Math.max(followerPct, followerPct > 0 ? 2 : 0)}%`, background: "#7c3aed", transition: "width 0.6s ease" }}
                                 title={`Followers: ${fmtNum(reel.followerReach || 0)} (${followerPct.toFixed(0)}%)`}
@@ -413,17 +413,17 @@ export default function ReelAnalyticsPage() {
                               <span>👥 Followers: {fmtNum(reel.followerReach || 0)}</span>
                               <span>🌐 Non-Followers: {fmtNum(nonFollowerReach)}</span>
                               {nonFollowerPct > 50 && <span style={{ color: "#059669", fontWeight: 700 }}>🚀 Viral reach!</span>}
-                              {followerPct > 70 && reel.reach > 100 && <span style={{ color: "#fb923c", fontWeight: 700 }}>⚠️ Low discovery</span>}
+                              {followerPct > 70 && reel.reach > 100 && <span style={{ color: "var(--orange)", fontWeight: 700 }}>⚠️ Low discovery</span>}
                             </div>
                           </div>
                         ) : (
-                          <div style={{ fontSize: 12, color: "var(--text-muted)", fontStyle: "italic", padding: "8px 12px", background: "rgba(255,255,255,0.04)", borderRadius: 6, border: "1px solid var(--border)" }}>
+                          <div style={{ fontSize: 12, color: "var(--text-muted)", fontStyle: "italic", padding: "8px 12px", background: "var(--bg-base)", borderRadius: 6, border: "1px solid var(--border)" }}>
                             ℹ️ Reach data not available — Instagram may require a Professional account or the metric may not be ready yet.
                           </div>
                         )}
 
                         {reel.insightError && (
-                          <div style={{ marginTop: 8, fontSize: 11, color: "#fb923c" }}>⚠️ Partial data: {reel.insightError}</div>
+                          <div style={{ marginTop: 8, fontSize: 11, color: "var(--orange)" }}>⚠️ Partial data: {reel.insightError}</div>
                         )}
                       </div>
                     </div>

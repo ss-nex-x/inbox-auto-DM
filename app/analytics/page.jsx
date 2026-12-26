@@ -323,10 +323,10 @@ export default function Analytics() {
           <div className="page-header">
             <div>
               <h1 className="page-title">Analytics</h1>
-              <p className="page-sub">Performance tracking and lead conversion engine</p>
+              <p className="page-sub">How many comments and DMs turned into replies.</p>
             </div>
             
-            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <div className="actions-row">
               <div className="filter-bar">
                 <button
                   className={`filter-btn ${range === "7d" ? "active" : ""}`}
@@ -352,9 +352,9 @@ export default function Analytics() {
                 onClick={exportToCSV}
                 disabled={filteredLeads.length === 0}
                 className="btn btn-ghost" 
-                style={{ height: 32, padding: "0 14px", fontSize: 12 }}
+                
               >
-                📥 Export CSV
+                Export CSV
               </button>
             </div>
           </div>
@@ -403,7 +403,7 @@ export default function Analytics() {
                   <div className="chart-header">
                     <div>
                       <h2 className="chart-title">Automation Timeline</h2>
-                      <p className="chart-subtitle">Daily frequency of trigger comment events vs. DM automation dispatches</p>
+                      <p className="chart-subtitle">Comments that matched a keyword, and DMs sent, per day</p>
                     </div>
                     <div style={{ display: "flex", gap: 12, fontSize: 11 }}>
                       <span style={{ display: "flex", alignItems: "center", gap: 4 }}>
@@ -554,7 +554,7 @@ export default function Analytics() {
                   <div className="chart-header">
                     <div>
                       <h2 className="chart-title">Trigger Source</h2>
-                      <p className="chart-subtitle">Event division of comment triggers vs direct message triggers</p>
+                      <p className="chart-subtitle">Comments compared with direct messages</p>
                     </div>
                   </div>
 
@@ -635,20 +635,20 @@ export default function Analytics() {
               {/* Campaign Performance Leaderboard */}
               <div className="campaigns-section">
                 <div style={{ marginBottom: 18 }}>
-                  <h2 className="chart-title">Campaign Performance</h2>
-                  <p className="chart-subtitle">Breakdown of automation metrics for each trigger campaign</p>
+                  <h2 className="chart-title">Automations</h2>
+                  <p className="chart-subtitle">Results for each automation</p>
                 </div>
 
                 {campaignsPerformance.length === 0 ? (
                   <div style={{ textAlign: "center", padding: "30px 0", color: "var(--text-muted)" }}>
-                    No campaigns found. Create one in the Campaigns page to begin tracking.
+                    No automations yet. Create one on the Automations page to see results here.
                   </div>
                 ) : (
-                  <div className="table-wrap">
+                  <div className="table-wrap table-stack">
                     <table>
                       <thead>
                         <tr>
-                          <th>Campaign Name</th>
+                          <th>Name</th>
                           <th>Status</th>
                           <th>Trigger Type</th>
                           <th>Keywords</th>
@@ -660,20 +660,20 @@ export default function Analytics() {
                       <tbody>
                         {campaignsPerformance.map((c) => (
                           <tr key={c.id}>
-                            <td style={{ fontWeight: 600, color: "var(--text-primary)" }}>{c.name}</td>
-                            <td>
+                            <td className="cell-main" style={{ fontWeight: 600, color: "var(--text-primary)" }}>{c.name}</td>
+                            <td data-label="Status">
                               {c.active ? (
                                 <span className="badge badge-green">Active</span>
                               ) : (
                                 <span className="badge badge-red">Inactive</span>
                               )}
                             </td>
-                            <td>
+                            <td data-label="Starts from">
                               <span className={`badge ${c.trigger === "comment" ? "badge-purple" : "badge-orange"}`}>
                                 {c.trigger === "comment" ? "📱 Comment" : "💬 DM"}
                               </span>
                             </td>
-                            <td style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            <td data-label="Keywords" style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                               {c.keywords.length > 0 ? (
                                 c.keywords.map((kw) => (
                                   <span 
@@ -694,9 +694,9 @@ export default function Analytics() {
                                 <span style={{ color: "var(--text-muted)", fontSize: 12 }}>All Messages</span>
                               )}
                             </td>
-                            <td style={{ textAlign: "right", fontFamily: "monospace", fontSize: 13 }}>{c.triggers}</td>
-                            <td style={{ textAlign: "right", fontFamily: "monospace", fontSize: 13, color: "var(--green)" }}>{c.dmsSent}</td>
-                            <td style={{ textAlign: "right", fontWeight: 700, color: "var(--orange)" }}>{c.successRate}%</td>
+                            <td data-label="Triggers" style={{ textAlign: "right" }}>{c.triggers}</td>
+                            <td data-label="DMs sent" style={{ textAlign: "right", color: "var(--green)" }}>{c.dmsSent}</td>
+                            <td data-label="Conversion" style={{ textAlign: "right", fontWeight: 700 }}>{c.successRate}%</td>
                           </tr>
                         ))}
                       </tbody>
@@ -709,8 +709,8 @@ export default function Analytics() {
               <div className="card" style={{ marginBottom: 24 }}>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
                   <div>
-                    <h2 className="chart-title">Real-Time Lead Stream</h2>
-                    <p className="chart-subtitle">Incoming webhook comment events and automation responses</p>
+                    <h2 className="chart-title">Latest activity</h2>
+                    <p className="chart-subtitle">New comments and DMs, and what was sent back</p>
                   </div>
                   <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 11, color: "var(--green)", fontWeight: 600 }}>
                     <span className="status-dot" style={{ width: 8, height: 8 }} />
@@ -721,7 +721,7 @@ export default function Analytics() {
                 {filteredLeads.length === 0 ? (
                   <div className="empty-state">
                     <div className="empty-state-icon">📭</div>
-                    <div className="empty-state-text">No webhook trigger events logged during this period.</div>
+                    <div className="empty-state-text">No comments or DMs in this period.</div>
                   </div>
                 ) : (
                   <div className="activity-feed">

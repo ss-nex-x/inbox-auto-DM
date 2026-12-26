@@ -10,12 +10,12 @@ import { useAuth } from "@/components/AuthGuard";
 import { CAMPAIGN_TEMPLATES } from "@/lib/templates";
 
 const TRIGGER_LABELS = {
-  comment:         { label:"Comment",        color:"#8352fd", bg:"rgba(131,82,253,0.15)"  },
-  dm:              { label:"DM",             color:"#22d3a5", bg:"rgba(34,211,165,0.12)"  },
-  story_reply:     { label:"Story Reply",    color:"#f471b5", bg:"rgba(244,113,181,0.12)" },
-  persistent_menu: { label:"Persistent Menu",color:"#fb923c", bg:"rgba(251,146,60,0.12)"  },
-  ice_breaker:     { label:"Ice Breaker",    color:"#60a5fa", bg:"rgba(96,165,250,0.12)"  },
-  shared_media:    { label:"Shared Media",   color:"#a78bfa", bg:"rgba(167,139,250,0.12)" },
+  comment:         { label:"Comment",        color:"#6d28d9", bg:"#f1ebfe"  },
+  dm:              { label:"DM",             color:"#047857", bg:"#e3f5ee"  },
+  story_reply:     { label:"Story Reply",    color:"#be185d", bg:"#fce8f1" },
+  persistent_menu: { label:"Persistent Menu",color:"#b45309", bg:"#fdf0e0"  },
+  ice_breaker:     { label:"Ice Breaker",    color:"#1d4ed8", bg:"#e6eefe"  },
+  shared_media:    { label:"Shared Media",   color:"#6d28d9", bg:"#f1ebfe" },
 };
 
 export default function CampaignsPage() {
@@ -24,6 +24,7 @@ export default function CampaignsPage() {
   const [campaigns, setCampaigns] = useState([]);
   const [loading,   setLoading]   = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -38,6 +39,10 @@ export default function CampaignsPage() {
         );
         unsub = onSnapshot(q, (snap) => {
           setCampaigns(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+          setLoading(false);
+        }, (err) => {
+          console.error("Error fetching automations:", err);
+          setLoadError(true);
           setLoading(false);
         });
       });
@@ -67,36 +72,38 @@ export default function CampaignsPage() {
         {/* Header */}
         <div className="page-header">
           <div>
-            <h1 className="page-title">Your Automations</h1>
-            <p className="page-sub">Manage and monitor your Instagram automations</p>
+            <h1 className="page-title">Automations</h1>
+            <p className="page-sub">Each one watches for a comment or DM and sends your reply.</p>
           </div>
           <button className="btn btn-primary" onClick={() => setShowModal(true)}>
-            + Create Automation
+            Create automation
           </button>
         </div>
 
         {/* Table */}
         {loading ? (
           <div style={{ textAlign:"center", padding:"60px 0" }}><span className="spinner" /></div>
+        ) : loadError ? (
+          <div className="load-error" role="alert">Your automations could not be loaded. Check your connection and refresh the page.</div>
         ) : campaigns.length === 0 ? (
           <div className="empty-state">
             <div className="empty-state-icon">⚡</div>
             <div className="empty-state-text">No automations yet — create your first one!</div>
             <br />
             <button className="btn btn-primary" onClick={() => setShowModal(true)}>
-              + Create Automation
+              Create automation
             </button>
           </div>
         ) : (
-          <div className="table-wrap">
+          <div className="table-wrap table-stack">
             <table>
               <thead>
                 <tr>
-                  <th>AUTOMATION NAME</th>
-                  <th>TRIGGER</th>
-                  <th>STATUS</th>
-                  <th>LAST UPDATED</th>
-                  <th>ACTIONS</th>
+                  <th>Name</th>
+                  <th>Starts from</th>
+                  <th>Status</th>
+                  <th>Last updated</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -106,31 +113,30 @@ export default function CampaignsPage() {
                   return (
                     <tr key={camp.id} style={{ cursor:"pointer" }}
                       onClick={() => router.push(`/campaigns/${camp.id}`)}>
-                      <td style={{ color:"var(--text-primary)", fontWeight:600 }}>
+                      <td className="cell-main" style={{ color:"var(--text-primary)", fontWeight:600 }}>
                         {camp.name || "Untitled"}
                       </td>
-                      <td>
+                      <td data-label="Starts from">
                         <span style={{
                           display:"inline-flex", alignItems:"center", gap:5,
                           padding:"3px 10px", borderRadius:99, fontSize:11, fontWeight:700,
                           background: trig.bg, color: trig.color,
-                          border: `1px solid ${trig.color}44`,
-                        }}>
+                                        }}>
                           {trig.label}
                         </span>
                       </td>
-                      <td>
-                        <span className={`badge ${camp.active ? "badge-green" : "badge-red"}`}>
-                          {camp.active ? "Active" : "Inactive"}
+                      <td data-label="Status">
+                        <span className={`badge ${camp.active ? "badge-green" : ""}`}>
+                          {camp.active ? "Active" : "Paused"}
                         </span>
                       </td>
-                      <td style={{ fontSize:12 }}>
+                      <td data-label="Last updated" style={{ fontSize:13 }}>
                         {updated ? new Date(updated).toLocaleString("en-IN", { dateStyle:"medium", timeStyle:"short" }) : "—"}
                       </td>
-                      <td onClick={e => e.stopPropagation()}>
+                      <td className="cell-actions" onClick={e => e.stopPropagation()}>
                         <div style={{ display:"flex", gap:6, alignItems:"center" }}>
                           <label className="toggle" title={camp.active ? "Pause" : "Activate"}>
-                            <input type="checkbox" checked={camp.active ?? false}
+                            <input type="checkbox" aria-label={`${camp.name || "Untitled"} is active`} checked={camp.active ?? false}
                               onChange={e => toggleActive(camp, e)} />
                             <span className="toggle-slider" />
                           </label>
@@ -155,10 +161,10 @@ export default function CampaignsPage() {
           <div className="tpl-modal-content" onClick={e => e.stopPropagation()}>
             <div className="tpl-modal-header">
               <div className="tpl-modal-title-wrap">
-                <h2 className="tpl-modal-title">⚡ Select a Campaign Template</h2>
-                <p className="tpl-modal-sub">Choose a preset structure to start quickly or build from scratch</p>
+                <h2 className="tpl-modal-title">Start from a template</h2>
+                <p className="tpl-modal-sub">Pick the closest match. You can change everything later.</p>
               </div>
-              <button className="tpl-modal-close" onClick={() => setShowModal(false)}>✕</button>
+              <button className="tpl-modal-close" aria-label="Close" onClick={() => setShowModal(false)}>✕</button>
             </div>
             <div className="tpl-modal-body">
               <div className="tpl-grid">
@@ -174,10 +180,10 @@ export default function CampaignsPage() {
                     <div className="tpl-card-icon" style={{ background: "rgba(107,114,128,0.12)", color: "#4b5563", borderColor: "#4b5563" }}>
                       ⚡
                     </div>
-                    <div className="tpl-card-name">Blank Automation</div>
+                    <div className="tpl-card-name">Start from scratch</div>
                   </div>
                   <p className="tpl-card-desc">
-                    Start from scratch and design your own custom automation flow.
+                    An empty flow you build yourself.
                   </p>
                   <div className="tpl-card-footer">
                     <span className="tpl-badge" style={{ background: "rgba(107,114,128,0.12)", color: "#4b5563", border: "1px solid #4b5563" }}>

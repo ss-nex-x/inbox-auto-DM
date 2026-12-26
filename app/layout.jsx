@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./theme.css";
 import { Inter } from "next/font/google";
 import AuthGuard from "@/components/AuthGuard";
 

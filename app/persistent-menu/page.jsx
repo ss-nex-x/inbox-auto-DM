@@ -182,8 +182,8 @@ function PersistentMenuContent() {
         {/* Header */}
         <div className="page-header">
           <div>
-            <h1 className="page-title">Persistent Menu</h1>
-            <p className="page-sub">Configure the permanent quick-access actions next to the chat composer</p>
+            <h1 className="page-title">DM menu</h1>
+            <p className="page-sub">Buttons people see next to the message box in your Instagram DMs.</p>
           </div>
           {igAccount?.igUsername && (
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
@@ -231,7 +231,7 @@ function PersistentMenuContent() {
             <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
               {callToActions.length === 0 ? (
                 <div style={{
-                  textAlign: "center", padding: "32px", background: "rgba(0,0,0,0.1)",
+                  textAlign: "center", padding: "32px", background: "var(--bg-base)",
                   borderRadius: "var(--radius-md)", border: "1px dashed var(--border-subtle)",
                   color: "var(--text-muted)"
                 }}>
@@ -248,7 +248,7 @@ function PersistentMenuContent() {
                       display: "flex",
                       flexDirection: "column",
                       gap: 12,
-                      boxShadow: "2px 2px 0px 0px var(--border)",
+                      boxShadow: "var(--shadow-sm)",
                       position: "relative"
                     }}>
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -258,7 +258,8 @@ function PersistentMenuContent() {
                         <div style={{ display: "flex", gap: 6 }}>
                           <button
                             className="btn btn-ghost btn-sm"
-                            style={{ padding: "3px 8px", fontSize: 11 }}
+                            aria-label="Move up"
+                            style={{ padding: "3px 12px" }}
                             disabled={idx === 0}
                             onClick={() => handleMoveUp(idx)}
                             title="Move Up"
@@ -267,7 +268,8 @@ function PersistentMenuContent() {
                           </button>
                           <button
                             className="btn btn-ghost btn-sm"
-                            style={{ padding: "3px 8px", fontSize: 11 }}
+                            aria-label="Move down"
+                            style={{ padding: "3px 12px" }}
                             disabled={idx === callToActions.length - 1}
                             onClick={() => handleMoveDown(idx)}
                             title="Move Down"
@@ -280,12 +282,12 @@ function PersistentMenuContent() {
                             onClick={() => handleRemoveItem(idx)}
                             title="Delete Item"
                           >
-                            🗑️ Remove
+                            Remove
                           </button>
                         </div>
                       </div>
 
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                      <div className="form-row">
                         <div>
                           <label className="form-label" style={{ fontSize: 11, marginBottom: 4 }}>Button Title</label>
                           <div style={{ position: "relative" }}>
@@ -352,13 +354,13 @@ function PersistentMenuContent() {
                 </div>
               )}
 
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: 10 }}>
+              <div className="actions-row" style={{ marginTop: 10 }}>
                 <button
                   className="btn btn-ghost"
                   onClick={handleAddItem}
                   disabled={callToActions.length >= 10}
                 >
-                  ➕ Add Menu Item ({callToActions.length}/10)
+                  Add menu item ({callToActions.length}/10)
                 </button>
 
                 <button
@@ -375,7 +377,7 @@ function PersistentMenuContent() {
                       <span className="spinner" style={{ width: 12, height: 12 }} /> Syncing…
                     </>
                   ) : (
-                    "⚡ Sync with Instagram"
+                    "Sync with Instagram"
                   )}
                 </button>
               </div>
@@ -397,7 +399,7 @@ function PersistentMenuContent() {
             <div style={{
               padding: "12px 16px", borderRadius: 8, fontSize: 13, fontWeight: 600,
               background: "rgba(34,211,165,0.1)", border: "1px solid rgba(34,211,165,0.3)",
-              color: "#22d3a5", animation: "slideUp 0.2s ease"
+              color: "var(--green)", animation: "slideUp 0.2s ease"
             }}>
               {successMsg}
             </div>

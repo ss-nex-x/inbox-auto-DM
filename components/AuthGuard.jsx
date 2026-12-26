@@ -131,7 +131,7 @@ export default function AuthGuard({ children }) {
           borderTopColor: "var(--accent)", borderRadius: "50%",
           animation: "spin 0.7s linear infinite", marginBottom: 16
         }} />
-        <div style={{ fontWeight: 700, fontSize: 14, letterSpacing: "0.05em" }}>LOADING INBOX AUTOMATION DM...</div>
+        <div style={{ fontWeight: 700, fontSize: 14, letterSpacing: "0.05em" }}>Loading…</div>
       </div>
     );
   }
@@ -167,11 +167,11 @@ export default function AuthGuard({ children }) {
           background: "var(--bg-card)",
           border: "1.5px solid var(--border)",
           borderRadius: "20px",
-          padding: "48px 40px",
+          padding: "40px 24px",
           width: "100%",
           maxWidth: "420px",
           textAlign: "center",
-          boxShadow: "0 20px 60px rgba(0,0,0,0.4)",
+          boxShadow: "0 8px 30px rgba(20,20,30,0.08)",
         }}>
           {/* Logo */}
           <div style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 12, marginBottom: 28 }}>
@@ -214,7 +214,7 @@ export default function AuthGuard({ children }) {
               display: "flex", alignItems: "center", justifyContent: "center",
               gap: 10, width: "100%", padding: "14px 20px",
               background: signingIn ? "var(--accent-dim)" : "var(--accent)",
-              color: "#fff", border: "none", borderRadius: 12,
+              color: "#17181c", border: "none", borderRadius: 12,
               fontWeight: 800, fontSize: 15, cursor: signingIn ? "not-allowed" : "pointer",
               letterSpacing: "-0.01em", transition: "all 0.2s ease",
               opacity: signingIn ? 0.7 : 1,
@@ -223,8 +223,8 @@ export default function AuthGuard({ children }) {
             {signingIn ? (
               <>
                 <div style={{
-                  width: 18, height: 18, border: "2px solid rgba(255,255,255,0.3)",
-                  borderTopColor: "#fff", borderRadius: "50%",
+                  width: 18, height: 18, border: "2px solid rgba(0,0,0,0.2)",
+                  borderTopColor: "#17181c", borderRadius: "50%",
                   animation: "spin 0.7s linear infinite",
                 }} />
                 Signing in...

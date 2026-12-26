@@ -366,7 +366,7 @@ function BuilderInner() {
 
       {/* ── Top Bar ──────────────────────────────────────────── */}
       <div className="builder-topbar">
-        <button className="builder-back" onClick={() => router.push("/campaigns")}>‹</button>
+        <button className="builder-back" aria-label="Back to automations" onClick={() => router.push("/campaigns")}>‹</button>
         <div className="builder-name-wrap">
           <input
             className="builder-name"
@@ -385,7 +385,7 @@ function BuilderInner() {
           <button className="add-node-btn add-node-like"   onClick={() => addActionNode("like")}>❤️ Like</button>
         </div>
 
-        <div style={{ flex:1 }}/>
+        <div className="builder-spacer" style={{ flex:1 }}/>
         <label className="builder-active-label">
           Active
           <label className="toggle">
@@ -394,7 +394,7 @@ function BuilderInner() {
           </label>
         </label>
         <button className="builder-save" onClick={save} disabled={saving}>
-          {saving ? <span className="spinner" style={{width:14,height:14}}/> : "💾 SAVE"}
+          {saving ? <span className="spinner" style={{width:14,height:14}}/> : "Save"}
         </button>
       </div>
 
@@ -459,7 +459,7 @@ function BuilderInner() {
             {/* Hint pill */}
             {!panel && (
               <Panel position="top-center">
-                <div className="canvas-hint">Drag from the <strong>coloured dot</strong> on a node to connect it</div>
+                <div className="canvas-hint">Tap a box to edit it. Drag from its <strong>coloured dot</strong> to connect it.</div>
               </Panel>
             )}
           </ReactFlow>

@@ -3,8 +3,10 @@ export const dynamic = "force-dynamic";
 
 import { useEffect, useState, useRef } from "react";
 import { getFirebase } from "@/lib/firebase";
+import Link from "next/link";
 import Sidebar from "@/components/Sidebar";
 import { useAuth } from "@/components/AuthGuard";
+import { FiSend, FiZap, FiUsers, FiClock } from "react-icons/fi";
 
 /* -- Animated counter hook ------------------------------------------ */
 function useCountUp(target, duration = 1200, trigger = true) {
@@ -24,48 +26,12 @@ function useCountUp(target, duration = 1200, trigger = true) {
   return value;
 }
 
-/* -- Feature cards data --------------------------------------------- */
-const FEATURES = [
-  {
-    icon: "\u26a1",
-    title: "Instant DM Delivery",
-    desc: "Reply within seconds of a keyword comment \u2014 while you sleep, travel, or create.",
-    color: "#F5C400",
-  },
-  {
-    icon: "\ud83c\udfaf",
-    title: "Keyword Precision",
-    desc: "Only trigger on the exact words that matter. Zero noise, full control.",
-    color: "#db2777",
-  },
-  {
-    icon: "\ud83d\udcc8",
-    title: "Grow Your Leads",
-    desc: "Every comment becomes a warm lead. Build your list on autopilot.",
-    color: "#059669",
-  },
-  {
-    icon: "\ud83d\udd12",
-    title: "Official Meta API",
-    desc: "Built on the approved Instagram API. No bots \u2014 100% safe and compliant.",
-    color: "#7c3aed",
-  },
-];
-
-/* -- Flow steps ----------------------------------------------------- */
-const FLOW_STEPS = [
-  { icon: "\ud83d\udcf1", label: "Post a Reel", sub: "Share your content" },
-  { icon: "\ud83d\udcac", label: "Gets a Comment", sub: "Audience engages" },
-  { icon: "\ud83d\udd0d", label: "Keyword Matched", sub: "AI scans instantly" },
-  { icon: "\ud83d\udce8", label: "DM Auto-Sent", sub: "Within seconds" },
-  { icon: "\ud83d\udd17", label: "Link Delivered", sub: "Lead captured!" },
-];
-
 export default function Dashboard() {
   const { user } = useAuth();
   const [stats, setStats] = useState({ totalDMs: 0, activeCampaigns: 0, totalLeads: 0, todayDMs: 0 });
   const [recentLeads, setRecentLeads] = useState([]);
   const [loading, setLoading]       = useState(true);
+  const [loadError, setLoadError]   = useState(false);
   const [igAccount, setIgAccount]   = useState(null);
   const [igLoading, setIgLoading]   = useState(true);
   const [statsVisible, setStatsVisible] = useState(false);
@@ -88,13 +54,19 @@ export default function Dashboard() {
 
     getFirebase().then(({ db }) => {
       if (!db) { setIgLoading(false); return; }
+      const onError = (err) => {
+        console.error("Dashboard load failed:", err);
+        setLoadError(true);
+        setLoading(false);
+        setIgLoading(false);
+      };
 
       import("firebase/firestore").then(
         ({ collection, onSnapshot, query, where, orderBy, limit, doc, getDoc }) => {
           getDoc(doc(db, "settings", user.uid)).then((d) => {
             if (d.exists() && d.data().igUsername) setIgAccount(d.data());
             setIgLoading(false);
-          });
+          }).catch(onError);
 
           const leadsQ = query(
             collection(db, "leads"),
@@ -105,7 +77,7 @@ export default function Dashboard() {
           unsubLeads = onSnapshot(leadsQ, (snap) => {
             setRecentLeads(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
             setLoading(false);
-          });
+          }, onError);
 
           const allLeadsQ = query(
             collection(db, "leads"),
@@ -119,7 +91,7 @@ export default function Dashboard() {
               (l) => l.timestamp?.startsWith(today) && l.dmSent
             ).length;
             setStats((s) => ({ ...s, totalLeads: all.length, todayDMs: todayCount }));
-          });
+          }, onError);
 
           const campQ = query(
             collection(db, "campaigns"),
@@ -129,7 +101,7 @@ export default function Dashboard() {
             const active = snap.docs.filter((d) => d.data().active).length;
             const total  = snap.docs.reduce((acc, d) => acc + (d.data().totalDMs || 0), 0);
             setStats((s) => ({ ...s, activeCampaigns: active, totalDMs: total }));
-          });
+          }, onError);
         }
       );
     });
@@ -143,16 +115,27 @@ export default function Dashboard() {
   const c4 = useCountUp(stats.todayDMs,          1200, statsVisible);
 
   const STATS = [
-    { label: "Total DMs Sent",   value: c1, icon: "\ud83d\udcac", color: "purple" },
-    { label: "Active Campaigns", value: c2, icon: "\ud83c\udfaf", color: "pink"   },
-    { label: "Total Leads",      value: c3, icon: "\ud83d\udc65", color: "green"  },
-    { label: "DMs Today",        value: c4, icon: "\u26a1",       color: "orange" },
+    { label: "DMs sent",   value: c1, icon: <FiSend />, color: "purple" },
+    { label: "Active automations", value: c2, icon: <FiZap />, color: "pink"   },
+    { label: "Leads",      value: c3, icon: <FiUsers />, color: "green"  },
+    { label: "DMs today",        value: c4, icon: <FiClock />,       color: "orange" },
   ];
 
   return (
     <div className="app-shell">
       <Sidebar />
       <main className="page-content">
+        <div className="page-header">
+          <div>
+            <h1 className="page-title">Home</h1>
+            <p className="page-sub">How your auto-replies are doing.</p>
+          </div>
+          <Link href="/campaigns" className="btn btn-primary">Create automation</Link>
+        </div>
+
+        {loadError && (
+          <div className="load-error" role="alert">Your latest numbers could not be loaded. Check your connection and refresh the page.</div>
+        )}
 
         {/* Connect Instagram Banner */}
         {!igLoading && !igAccount && (
@@ -174,11 +157,11 @@ export default function Dashboard() {
               </svg>
             </div>
             <div style={{ flex: 1 }}>
-              <div className="dash-connect-title">Connect your Instagram to start automating</div>
-              <div className="dash-connect-sub">Link via official Meta OAuth &mdash; secure, approved, instant.</div>
+              <div className="dash-connect-title">Connect Instagram to start sending auto-replies</div>
+              <div className="dash-connect-sub">You sign in on Instagram. We never see your password.</div>
             </div>
             <a href="/connect-instagram" id="dashboard-connect-instagram-btn" className="dash-connect-btn">
-              Connect Instagram &rarr;
+              Connect Instagram
             </a>
           </div>
         )}
@@ -199,7 +182,7 @@ export default function Dashboard() {
             <div key={s.label} className={`stat-card ${s.color}`}>
               <div className={`stat-icon ${s.color}`}>{s.icon}</div>
               <div className="stat-value">
-                {loading ? <span className="spinner" style={{ width: 20, height: 20 }} /> : s.value}
+                {loading ? <span className="spinner" style={{ width: 20, height: 20 }} /> : loadError ? "–" : s.value}
               </div>
               <div className="stat-label">{s.label}</div>
             </div>
@@ -211,48 +194,47 @@ export default function Dashboard() {
         <div className="card">
           <div className="dash-table-header">
             <div>
-              <span className="dash-table-title">Recent Leads</span>
+              <span className="dash-table-title">Recent leads</span>
               <span className="dash-table-count">{recentLeads.length} shown</span>
             </div>
-            <a href="/leads" className="btn btn-ghost btn-sm" id="view-all-leads-btn">View all &rarr;</a>
+            <a href="/leads" className="btn btn-ghost btn-sm" id="view-all-leads-btn">View all</a>
           </div>
 
           {loading ? (
             <div style={{ textAlign: "center", padding: "40px 0" }}><span className="spinner" /></div>
-          ) : recentLeads.length === 0 ? (
+          ) : loadError ? null : recentLeads.length === 0 ? (
             <div className="dash-empty-state">
-              <div className="dash-empty-icon">&#128237;</div>
               <div className="dash-empty-title">No leads yet</div>
-              <div className="dash-empty-sub">Create a campaign and share your Reel to start collecting leads automatically.</div>
+              <div className="dash-empty-sub">Create an automation, then ask viewers to comment your keyword on a Reel.</div>
               <a href="/campaigns" className="btn btn-primary" style={{ marginTop: 16 }} id="empty-state-create-campaign">
-                + Create First Campaign
+                Create automation
               </a>
             </div>
           ) : (
-            <div className="table-wrap">
+            <div className="table-wrap table-stack">
               <table>
                 <thead>
                   <tr>
-                    <th>User</th><th>Comment</th><th>Campaign</th><th>Status</th><th>Time</th>
+                    <th>User</th><th>Comment</th><th>Automation</th><th>Status</th><th>Time</th>
                   </tr>
                 </thead>
                 <tbody>
                   {recentLeads.map((lead) => (
                     <tr key={lead.id}>
-                      <td style={{ fontFamily: "monospace", fontSize: 11 }}>
+                      <td data-label="User" style={{ fontSize: 13 }}>
                         <span className="dash-user-pill">{lead.userId?.slice(0, 10)}&hellip;</span>
                       </td>
-                      <td style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                      <td className="cell-main" style={{ maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                         &ldquo;{lead.commentText}&rdquo;
                       </td>
-                      <td><span className="badge badge-purple">{lead.campaign || "&mdash;"}</span></td>
-                      <td>
+                      <td data-label="Automation"><span className="badge badge-purple">{lead.campaign || "—"}</span></td>
+                      <td data-label="DM">
                         {lead.dmSent
                           ? <span className="badge badge-green">&#10003; DM Sent</span>
                           : <span className="badge badge-red">&#10007; Failed</span>}
                       </td>
-                      <td style={{ fontSize: 11, color: "var(--text-muted)" }}>
-                        {lead.timestamp ? new Date(lead.timestamp).toLocaleString() : "&mdash;"}
+                      <td data-label="Time" style={{ fontSize: 13, color: "var(--text-muted)" }}>
+                        {lead.timestamp ? new Date(lead.timestamp).toLocaleString() : "—"}
                       </td>
                     </tr>
                   ))}

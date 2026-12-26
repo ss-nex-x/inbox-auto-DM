@@ -26,7 +26,7 @@ import {
 const POST_TYPES = {
   reel: { label: "Reel", color: "#db2777", bg: "rgba(219,39,119,0.1)", icon: "🎬" },
   post: { label: "Feed Post", color: "#059669", bg: "rgba(5,150,105,0.1)", icon: "📷" },
-  story: { label: "Story", color: "#fb923c", bg: "rgba(251,146,60,0.1)", icon: "💫" },
+  story: { label: "Story", color: "var(--orange)", bg: "rgba(251,146,60,0.1)", icon: "💫" },
   carousel: { label: "Carousel", color: "#7c3aed", bg: "rgba(124,58,237,0.1)", icon: "🎞️" },
 };
 
@@ -52,6 +52,8 @@ export default function CalendarPage() {
   const [posts, setPosts] = useState([]);
   const [campaigns, setCampaigns] = useState([]);
   const [loading, setLoading] = useState(true);
+
+  const [loadError, setLoadError] = useState(false);
 
   // Modal State
   const [showModal, setShowModal] = useState(false);
@@ -88,6 +90,10 @@ export default function CalendarPage() {
         unsubPosts = onSnapshot(postsQ, (snap) => {
           setPosts(snap.docs.map(d => ({ id: d.id, ...d.data() })));
           setLoading(false);
+        }, (err) => {
+          console.error("Error fetching scheduled posts:", err);
+          setLoadError(true);
+          setLoading(false);
         });
 
         // Fetch Campaigns to Link
@@ -97,7 +103,7 @@ export default function CalendarPage() {
         );
         unsubCampaigns = onSnapshot(campaignsQ, (snap) => {
           setCampaigns(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-        });
+        }, (err) => console.error("Error fetching automations:", err));
       });
     });
 
@@ -321,6 +327,12 @@ export default function CalendarPage() {
     return dateStr === current;
   };
 
+  const monthPrefix = `${currentYear}-${String(currentMonth + 1).padStart(2, "0")}`;
+  const monthPosts = Object.keys(postsByDate)
+    .filter(date => date.startsWith(monthPrefix))
+    .sort()
+    .flatMap(date => postsByDate[date]);
+
   return (
     <div className="app-shell">
       <Sidebar />
@@ -329,13 +341,17 @@ export default function CalendarPage() {
         {/* Page Header */}
         <div className="page-header">
           <div>
-            <h1 className="page-title">Content Calendar</h1>
+            <h1 className="page-title">Calendar</h1>
             <p className="page-sub">Plan your content, schedule Reels and posts, and link them to Auto-DMs.</p>
           </div>
           <button className="btn btn-primary" onClick={() => openCreateModal()} id="calendar-create-post-btn">
             <FiPlus style={{ marginRight: 6, strokeWidth: 3 }} /> Schedule Post
           </button>
         </div>
+
+        {loadError && (
+          <div className="load-error" role="alert">Your scheduled posts could not be loaded. Check your connection and refresh the page.</div>
+        )}
 
         {/* Stats Grid */}
         <div className="stats-grid" style={{ marginBottom: 24 }}>
@@ -363,8 +379,8 @@ export default function CalendarPage() {
 
         {/* Calendar Control Area */}
         <div className="card" style={{ padding: 16, marginBottom: 20, display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <h2 style={{ fontSize: 20, fontWeight: 800, minWidth: 180 }} id="calendar-month-label">
+          <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
+            <h2 style={{ fontSize: 20, fontWeight: 700, minWidth: 160 }} id="calendar-month-label">
               {MONTH_NAMES[currentMonth]} {currentYear}
             </h2>
             <div style={{ display: "flex", gap: 6 }}>
@@ -405,12 +421,12 @@ export default function CalendarPage() {
           {/* Weekday Header */}
           <div style={{
             display: "grid",
-            gridTemplateColumns: "repeat(7, 1fr)",
+            gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
             borderBottom: "var(--border-width) solid var(--border)",
-            background: "#000",
-            color: "#fff",
-            fontWeight: 800,
-            textTransform: "uppercase",
+            background: "var(--bg-base)",
+            color: "var(--text-muted)",
+            fontWeight: 700,
+           
             fontSize: 11,
             letterSpacing: "0.05em",
             textAlign: "center"
@@ -428,7 +444,7 @@ export default function CalendarPage() {
           ) : (
             <div style={{
               display: "grid",
-              gridTemplateColumns: "repeat(7, 1fr)",
+              gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
               background: "var(--border)"
             }}>
               {calendarCells.map((cell, idx) => {
@@ -502,7 +518,7 @@ export default function CalendarPage() {
                               overflow: "hidden",
                               textOverflow: "ellipsis",
                               transition: "all 0.15s ease",
-                              boxShadow: "1px 1px 0px 0px #000"
+                              boxShadow: "var(--shadow-sm)"
                             }}
                             title={`${post.title} (${post.scheduledTime})`}
                           >
@@ -527,6 +543,30 @@ export default function CalendarPage() {
           )}
         </div>
 
+        {/* Phone-only list: day cells are too small to read or tap individual posts */}
+        {!loading && (
+          <section className="cal-agenda">
+            <h2>Scheduled in {MONTH_NAMES[currentMonth]}</h2>
+            {monthPosts.length === 0 ? (
+              <p style={{ color: "var(--text-muted)" }}>Nothing scheduled yet. Tap a day to add a post.</p>
+            ) : monthPosts.map(post => {
+              const typeInfo = POST_TYPES[post.postType] || POST_TYPES.post;
+              return (
+                <button key={post.id} type="button" onClick={(e) => openEditModal(post, e)}>
+                  <span className="dot" style={{ background: typeInfo.color }} />
+                  <span>
+                    <span className="title">{post.title}</span>
+                    <br />
+                    <span className="when">
+                      {Number(post.scheduledDate.slice(8, 10))} {MONTH_NAMES[currentMonth]}, {post.scheduledTime} ({typeInfo.label}{post.status === "draft" ? ", draft" : ""})
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </section>
+        )}
+
         {/* Modal Dialog */}
         {showModal && (
           <div style={{
@@ -547,7 +587,7 @@ export default function CalendarPage() {
                 background: "var(--bg-surface)",
                 border: "var(--border-width) solid var(--border)",
                 borderRadius: "var(--radius-md)",
-                boxShadow: "8px 8px 0px 0px #000",
+                boxShadow: "var(--shadow-sm)",
                 width: "100%",
                 maxWidth: 580,
                 display: "flex",
@@ -568,7 +608,7 @@ export default function CalendarPage() {
                 justifyContent: "space-between",
                 alignItems: "center"
               }}>
-                <h3 style={{ fontSize: 18, fontWeight: 800, display: "flex", alignItems: "center", gap: 8 }}>
+                <h3 style={{ fontSize: 18, fontWeight: 700, display: "flex", alignItems: "center", gap: 8 }}>
                   <FiCalendar />
                   {editingPost ? "Edit Scheduled Post" : "Schedule New Post"}
                 </h3>
@@ -606,7 +646,7 @@ export default function CalendarPage() {
                 </div>
 
                 {/* Grid Split */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                <div className="form-row">
                   {/* Post Type */}
                   <div>
                     <label className="form-label">Post Type</label>
@@ -638,7 +678,7 @@ export default function CalendarPage() {
                 </div>
 
                 {/* Date & Time */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                <div className="form-row">
                   <div>
                     <label className="form-label">Date</label>
                     <input
@@ -710,7 +750,7 @@ export default function CalendarPage() {
                           height: 38,
                           borderRadius: 8,
                           background: grad.value,
-                          border: formData.gradientIndex === i ? "3px solid #000" : "1.5px solid var(--border-subtle)",
+                          border: formData.gradientIndex === i ? "1px solid var(--border)" : "1.5px solid var(--border-subtle)",
                           cursor: "pointer",
                           transition: "transform 0.15s ease",
                           transform: formData.gradientIndex === i ? "scale(1.08)" : "none"
@@ -725,13 +765,13 @@ export default function CalendarPage() {
                     height: 120,
                     borderRadius: 12,
                     background: DEFAULT_GRADIENTS[formData.gradientIndex]?.value || DEFAULT_GRADIENTS[0].value,
-                    border: "2px solid #000",
+                    border: "1px solid var(--border)",
                     position: "relative",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
                     color: "#fff",
-                    fontWeight: 800,
+                    fontWeight: 700,
                     fontSize: 16,
                     textShadow: "0 2px 4px rgba(0,0,0,0.5)",
                     overflow: "hidden"

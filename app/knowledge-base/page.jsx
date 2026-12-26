@@ -156,20 +156,19 @@ export default function KnowledgeBasePage() {
     <div className="app-shell">
       <Sidebar />
       <main className="page-content">
-        <div style={{ maxWidth: 1100, margin: "0 auto", padding: "10px 0 40px" }}>
+        <div style={{ maxWidth: 1100, margin: "0 auto", padding: 0 }}>
           
           {/* Header */}
           <div style={{
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            marginBottom: 32,
-            borderBottom: "3px solid #000",
-            paddingBottom: 20
+            marginBottom: 20,
+            paddingBottom: 0
           }}>
             <div>
-              <h1 style={{ fontWeight: 900, fontSize: 32, textTransform: "uppercase", letterSpacing: "-0.5px", display: "flex", alignItems: "center", gap: 12 }}>
-                <FiBookOpen color="var(--accent)" /> Knowledge Base Agent
+              <h1 className="page-title">
+                Knowledge base
               </h1>
               <p style={{ color: "var(--text-muted)", fontSize: 14, marginTop: 4, fontWeight: 600 }}>
                 Set up automated replies for questions about pricing, booking, product info, and hours.
@@ -177,7 +176,7 @@ export default function KnowledgeBasePage() {
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 360px", gap: 30 }}>
+          <div className="kb-grid">
             
             {/* Left Column: Management & Entry list */}
             <div>
@@ -185,18 +184,18 @@ export default function KnowledgeBasePage() {
               {/* Add Entry Card */}
               <div style={{
                 background: "var(--bg-surface)",
-                border: "3px solid #000",
+                border: "1px solid var(--border)",
                 borderRadius: 14,
                 padding: 24,
-                boxShadow: "6px 6px 0 #000",
+                boxShadow: "var(--shadow-sm)",
                 marginBottom: 30
               }}>
-                <h3 style={{ fontWeight: 800, fontSize: 18, marginBottom: 16 }}>➕ Add Q&A Entry</h3>
+                <h3 style={{ fontWeight: 700, fontSize: 18, marginBottom: 16 }}>Add a question and answer</h3>
                 <form onSubmit={handleAddEntry} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 }}>
+                  <div className="form-row">
                     <div>
-                      <label style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", marginBottom: 6, display: "block" }}>
-                        Question / Query
+                      <label style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, display: "block" }}>
+                        Question
                       </label>
                       <input
                         className="form-input"
@@ -207,8 +206,8 @@ export default function KnowledgeBasePage() {
                       />
                     </div>
                     <div>
-                      <label style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", marginBottom: 6, display: "block" }}>
-                        Keywords (Comma separated)
+                      <label style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, display: "block" }}>
+                        Keywords, separated by commas
                       </label>
                       <input
                         className="form-input"
@@ -220,8 +219,8 @@ export default function KnowledgeBasePage() {
                   </div>
 
                   <div>
-                    <label style={{ fontSize: 12, fontWeight: 700, textTransform: "uppercase", marginBottom: 6, display: "block" }}>
-                      Answer (Ground truth)
+                    <label style={{ fontSize: 12, fontWeight: 700, marginBottom: 6, display: "block" }}>
+                      Answer
                     </label>
                     <textarea
                       className="form-input"
@@ -239,9 +238,9 @@ export default function KnowledgeBasePage() {
                     className="btn btn-primary"
                     disabled={saving}
                     style={{
-                      border: "2px solid #000",
+                      border: "1px solid var(--border)",
                       alignSelf: "flex-end",
-                      boxShadow: "3px 3px 0 #000"
+                      boxShadow: "var(--shadow-sm)"
                     }}
                   >
                     {saving ? "Saving..." : "Add to Knowledge Base"}
@@ -251,8 +250,8 @@ export default function KnowledgeBasePage() {
 
               {/* QA Entries List */}
               <div>
-                <h3 style={{ fontWeight: 800, fontSize: 18, marginBottom: 14 }}>
-                  📚 Knowledge Base Entries ({entries.length})
+                <h3 style={{ fontWeight: 700, fontSize: 18, marginBottom: 14 }}>
+                  Saved answers ({entries.length})
                 </h3>
 
                 {loading ? (
@@ -268,17 +267,17 @@ export default function KnowledgeBasePage() {
                   }}>
                     <FiAlertCircle size={32} style={{ marginBottom: 10 }} />
                     <p style={{ fontWeight: 600 }}>Your knowledge base is empty.</p>
-                    <p style={{ fontSize: 12, marginTop: 4 }}>Add questions above to train your AI agent.</p>
+                    <p style={{ fontSize: 12, marginTop: 4 }}>Add your first question above. Replies are written from these answers.</p>
                   </div>
                 ) : (
                   <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
                     {entries.map(entry => (
                       <div key={entry.id} style={{
                         background: "var(--bg-surface)",
-                        border: "3px solid #000",
+                        border: "1px solid var(--border)",
                         borderRadius: 14,
                         padding: 18,
-                        boxShadow: "4px 4px 0 #000",
+                        boxShadow: "var(--shadow-sm)",
                         position: "relative",
                         display: "flex",
                         justifyContent: "space-between",
@@ -286,7 +285,7 @@ export default function KnowledgeBasePage() {
                         gap: 16
                       }}>
                         <div style={{ flex: 1 }}>
-                          <h4 style={{ fontWeight: 800, fontSize: 15, display: "flex", alignItems: "center", gap: 8 }}>
+                          <h4 style={{ fontWeight: 700, fontSize: 15, display: "flex", alignItems: "center", gap: 8 }}>
                             <span style={{ background: "var(--accent)", color: "#000", fontSize: 10, padding: "2px 6px", borderRadius: 4, textTransform: "uppercase" }}>Q</span>
                             {entry.question}
                           </h4>
@@ -296,7 +295,7 @@ export default function KnowledgeBasePage() {
                           {entry.keywords?.length > 0 && (
                             <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginTop: 10 }}>
                               {entry.keywords.map((kw, i) => (
-                                <span key={i} style={{ fontSize: 10, background: "rgba(255,255,255,0.06)", border: "1px solid var(--border)", padding: "2px 8px", borderRadius: 10 }}>
+                                <span key={i} style={{ fontSize: 10, background: "var(--bg-base)", border: "1px solid var(--border)", padding: "2px 8px", borderRadius: 10 }}>
                                   #{kw}
                                 </span>
                               ))}
@@ -304,12 +303,13 @@ export default function KnowledgeBasePage() {
                           )}
                         </div>
                         <button
+                          aria-label="Delete this answer"
                           onClick={() => handleDeleteEntry(entry.id)}
                           style={{
                             background: "rgba(239, 68, 68, 0.1)",
-                            border: "1.5px solid #ef4444",
-                            borderRadius: 8,
-                            padding: 8,
+                            border: "none",
+                            borderRadius: 10,
+                            padding: 13,
                             cursor: "pointer",
                             color: "#ef4444"
                           }}
@@ -327,17 +327,17 @@ export default function KnowledgeBasePage() {
             {/* Right Column: Settings & Testing */}
             <div>
               
-              {/* Agent Settings */}
+              {/* Reply settings */}
               <div style={{
                 background: "var(--bg-surface)",
-                border: "3px solid #000",
+                border: "1px solid var(--border)",
                 borderRadius: 14,
                 padding: 20,
-                boxShadow: "6px 6px 0 #000",
+                boxShadow: "var(--shadow-sm)",
                 marginBottom: 24
               }}>
-                <h3 style={{ fontWeight: 800, fontSize: 17, marginBottom: 16, display: "flex", alignItems: "center", gap: 8 }}>
-                  <FiSettings /> Agent Settings
+                <h3 style={{ fontWeight: 700, fontSize: 17, marginBottom: 16, display: "flex", alignItems: "center", gap: 8 }}>
+                  <FiSettings /> Reply settings
                 </h3>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
@@ -357,8 +357,8 @@ export default function KnowledgeBasePage() {
                   </div>
 
                   <div>
-                    <label style={{ fontSize: 11, fontWeight: 700, textTransform: "uppercase", marginBottom: 4, display: "block" }}>
-                      Business Name (For AI Context)
+                    <label style={{ fontSize: 11, fontWeight: 700, marginBottom: 4, display: "block" }}>
+                      Business name
                     </label>
                     <input
                       className="form-input"
@@ -372,8 +372,8 @@ export default function KnowledgeBasePage() {
                     onClick={handleSaveSettings}
                     className="btn btn-primary"
                     style={{
-                      border: "2px solid #000",
-                      boxShadow: "3px 3px 0 #000",
+                      border: "1px solid var(--border)",
+                      boxShadow: "var(--shadow-sm)",
                       width: "100%",
                       justifyContent: "center",
                       display: "flex",
@@ -389,16 +389,16 @@ export default function KnowledgeBasePage() {
               {/* Agent Test playground */}
               <div style={{
                 background: "var(--bg-surface)",
-                border: "3px solid #000",
+                border: "1px solid var(--border)",
                 borderRadius: 14,
                 padding: 20,
-                boxShadow: "6px 6px 0 #000"
+                boxShadow: "var(--shadow-sm)"
               }}>
-                <h3 style={{ fontWeight: 800, fontSize: 17, marginBottom: 14, display: "flex", alignItems: "center", gap: 8 }}>
-                  <FiPlay /> Playground Test
+                <h3 style={{ fontWeight: 700, fontSize: 17, marginBottom: 14, display: "flex", alignItems: "center", gap: 8 }}>
+                  <FiPlay /> Try it out
                 </h3>
                 <p style={{ color: "var(--text-muted)", fontSize: 11, marginBottom: 14 }}>
-                  Type a user message to test the matching search + AI response generation.
+                  Type a message a customer might send and see the reply they would get.
                 </p>
 
                 <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
@@ -415,7 +415,7 @@ export default function KnowledgeBasePage() {
                     disabled={testing || !testQuery.trim()}
                     className="btn btn-ghost"
                     style={{
-                      border: "2px solid var(--border)",
+                      border: "1px solid var(--border)",
                       width: "100%",
                       justifyContent: "center",
                       display: "flex",
@@ -423,22 +423,22 @@ export default function KnowledgeBasePage() {
                       gap: 6
                     }}
                   >
-                    {testing ? "Testing..." : "Simulate DM Reply"}
+                    {testing ? "Testing..." : "Preview reply"}
                   </button>
 
                   {testReply && (
                     <div style={{ marginTop: 8 }}>
-                      <label style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: "var(--accent)" }}>
-                        AI Generated Reply:
+                      <label style={{ fontSize: 10, fontWeight: 700, color: "var(--accent-light)" }}>
+                        Reply
                       </label>
                       <div style={{
-                        background: "rgba(255,255,255,0.04)",
-                        border: "2px solid #000",
+                        background: "var(--bg-base)",
+                        border: "1px solid var(--border)",
                         borderRadius: 10,
                         padding: 12,
                         fontSize: 13,
                         lineHeight: 1.5,
-                        boxShadow: "3px 3px 0 #000",
+                        boxShadow: "var(--shadow-sm)",
                         marginTop: 4
                       }}>
                         {testReply}
@@ -447,12 +447,12 @@ export default function KnowledgeBasePage() {
                       {/* Display Matches */}
                       {testMatches.length > 0 && (
                         <div style={{ marginTop: 12 }}>
-                          <label style={{ fontSize: 10, fontWeight: 700, textTransform: "uppercase", color: "var(--text-muted)" }}>
-                            Matched KB Entries (Fuzzy Match):
+                          <label style={{ fontSize: 10, fontWeight: 700, color: "var(--text-muted)" }}>
+                            Answers used
                           </label>
                           <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 4 }}>
                             {testMatches.map((m, i) => (
-                              <div key={i} style={{ fontSize: 11, background: "rgba(255,255,255,0.02)", padding: 6, borderRadius: 6, border: "1px solid var(--border)" }}>
+                              <div key={i} style={{ fontSize: 11, background: "var(--bg-base)", padding: 6, borderRadius: 6, border: "1px solid var(--border)" }}>
                                 <strong>Q:</strong> {m.question} <br/>
                                 <span style={{ color: "var(--text-muted)" }}>Score: {m.score.toFixed(2)}</span>
                               </div>

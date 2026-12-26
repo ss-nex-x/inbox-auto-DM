@@ -47,8 +47,8 @@ export function TriggerNode({ data, selected, isConnectable }) {
         <span className="fn-platform">INSTAGRAM</span>
         <span className="fn-title">Instagram Trigger</span>
       </div>
-      {/* Body is the double-click target — NOT the wrapper */}
-      <div className="fn-body" onDoubleClick={data.onOpen} style={{ cursor: "default" }}>
+      {/* Body is the click target — NOT the wrapper */}
+      <div className="fn-body" onClick={data.onOpen} style={{ cursor: "pointer" }}>
         <div className="fn-type-row">
           <span className="fn-type-icon">{icon}</span>
           <span className="fn-type-label">{label}</span>
@@ -60,7 +60,7 @@ export function TriggerNode({ data, selected, isConnectable }) {
             {data.keywords.map(k => <span key={k} className="fn-chip">#{k}</span>)}
           </div>
         ) : (
-          <div className="fn-desc fn-hint">Double-click to configure →</div>
+          <div className="fn-desc fn-hint">Tap to set up</div>
         )}
         {data.mediaScope === "specific" && <div className="fn-desc">📌 Specific reel</div>}
         {data.mediaScope === "position" && <div className="fn-desc">🔢 Every {data.mediaPosition}{data.mediaPosition===3?"rd":"th"} post</div>}
@@ -86,7 +86,7 @@ export function MessageNode({ data, selected, isConnectable }) {
         <span className="fn-title">Send Message</span>
         <button className="fn-del" onClick={e => { e.stopPropagation(); data.onDelete(); }}>✕</button>
       </div>
-      <div className="fn-body" onDoubleClick={data.onOpen} style={{ cursor: "default" }}>
+      <div className="fn-body" onClick={data.onOpen} style={{ cursor: "pointer" }}>
         {data.cardImageUrl && (
           <div className="fn-card-img-preview" style={{ 
             width: "100%", 
@@ -112,7 +112,7 @@ export function MessageNode({ data, selected, isConnectable }) {
         )}
         {data.message
           ? <div className="fn-msg-preview" style={{ fontSize: "11px", color: "#64748b" }}>{data.message}</div>
-          : <div className="fn-desc fn-hint">Double-click to add message…</div>
+          : <div className="fn-desc fn-hint">Tap to write the message</div>
         }
         {data.linkLabel && (
           <div className="fn-link-btn" style={{ marginTop: 8 }}>
@@ -141,7 +141,7 @@ export function FollowNode({ data, selected, isConnectable }) {
         <span className="fn-title">Follow Request</span>
         <button className="fn-del" onClick={e => { e.stopPropagation(); data.onDelete(); }}>✕</button>
       </div>
-      <div className="fn-body" onDoubleClick={data.onOpen} style={{ cursor: "default" }}>
+      <div className="fn-body" onClick={data.onOpen} style={{ cursor: "pointer" }}>
         {lines.map((l, i) => <div key={i} className="fn-follow-line">{l}</div>)}
         <div className="fn-follow-btn">✓ {data.btnLabel || "I'm Following"}</div>
         {/* Branch labels */}

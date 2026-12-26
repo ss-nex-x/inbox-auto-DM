@@ -77,10 +77,10 @@ function MessageBubble({ msg }) {
       {/* Avatar */}
       <div style={{
         width: 34, height: 34, borderRadius: "50%", flexShrink: 0,
-        background: isUser ? "var(--accent)" : "linear-gradient(135deg,#7c3aed,#db2777)",
-        border: "2px solid #000",
+        background: isUser ? "var(--accent)" : "var(--accent-dim)",
+        border: "1px solid var(--border)",
         display: "flex", alignItems: "center", justifyContent: "center",
-        fontSize: 16, fontWeight: 800, color: "#000"
+        fontSize: 16, fontWeight: 700, color: "#000"
       }}>
         {isUser ? <FiUser size={16} /> : "🤖"}
       </div>
@@ -92,10 +92,10 @@ function MessageBubble({ msg }) {
           ? "var(--accent)"
           : "var(--bg-surface)",
         color: isUser ? "#000" : "var(--text-primary)",
-        border: "2px solid #000",
+        border: "1px solid var(--border)",
         borderRadius: isUser ? "16px 16px 4px 16px" : "16px 16px 16px 4px",
         padding: "12px 16px",
-        boxShadow: "3px 3px 0 #000",
+        boxShadow: "var(--shadow-sm)",
         fontSize: 14,
         lineHeight: 1.6,
         position: "relative",
@@ -132,10 +132,10 @@ function GeneratedSetupCard({ setup, onSaveFlow }) {
   return (
     <div style={{
       margin: "16px 0",
-      border: "3px solid #000",
+      border: "1px solid var(--border)",
       borderRadius: 14,
       overflow: "hidden",
-      boxShadow: "6px 6px 0 #000",
+      boxShadow: "var(--shadow-sm)",
     }}>
       {/* Header */}
       <div style={{
@@ -143,7 +143,7 @@ function GeneratedSetupCard({ setup, onSaveFlow }) {
         padding: "16px 20px",
         color: "#fff",
       }}>
-        <div style={{ fontWeight: 800, fontSize: 16, display: "flex", alignItems: "center", gap: 8 }}>
+        <div style={{ fontWeight: 700, fontSize: 16, display: "flex", alignItems: "center", gap: 8 }}>
           <FiZap /> 🎉 AI Setup Generated!
         </div>
         <div style={{ fontSize: 12, opacity: 0.85, marginTop: 4 }}>
@@ -155,8 +155,8 @@ function GeneratedSetupCard({ setup, onSaveFlow }) {
 
         {/* DM Flow */}
         {setup.dmFlow && (
-          <div style={{ border: "2px solid var(--border)", borderRadius: 10, overflow: "hidden" }}>
-            <div style={{ background: "rgba(124,58,237,0.1)", padding: "10px 14px", fontWeight: 700, fontSize: 13, display: "flex", alignItems: "center", gap: 8, borderBottom: "2px solid var(--border)" }}>
+          <div style={{ border: "1px solid var(--border)", borderRadius: 10, overflow: "hidden" }}>
+            <div style={{ background: "rgba(124,58,237,0.1)", padding: "10px 14px", fontWeight: 700, fontSize: 13, display: "flex", alignItems: "center", gap: 8, borderBottom: "1px solid var(--border)" }}>
               <FiMessageCircle size={14} color="#7c3aed" /> DM Automation Flow
               <span style={{ marginLeft: "auto", background: "#7c3aed", color: "#fff", borderRadius: 6, padding: "2px 8px", fontSize: 11 }}>
                 Trigger: "{setup.dmFlow.triggerKeyword}"
@@ -173,7 +173,7 @@ function GeneratedSetupCard({ setup, onSaveFlow }) {
               ].filter(item => item.text).map((item, i) => (
                 <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
                   <span style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", minWidth: 80, paddingTop: 2 }}>{item.label}</span>
-                  <div style={{ flex: 1, background: "rgba(255,255,255,0.05)", border: "1.5px solid var(--border)", borderRadius: 8, padding: "8px 12px", fontSize: 13, lineHeight: 1.5 }}>
+                  <div style={{ flex: 1, background: "var(--bg-base)", border: "1px solid var(--border)", borderRadius: 8, padding: "8px 12px", fontSize: 13, lineHeight: 1.5 }}>
                     {item.text}
                   </div>
                 </div>
@@ -184,17 +184,17 @@ function GeneratedSetupCard({ setup, onSaveFlow }) {
 
         {/* Captions */}
         {setup.captions?.length > 0 && (
-          <div style={{ border: "2px solid var(--border)", borderRadius: 10, overflow: "hidden" }}>
-            <div style={{ background: "rgba(219,39,119,0.1)", padding: "10px 14px", fontWeight: 700, fontSize: 13, display: "flex", alignItems: "center", gap: 8, borderBottom: "2px solid var(--border)" }}>
+          <div style={{ border: "1px solid var(--border)", borderRadius: 10, overflow: "hidden" }}>
+            <div style={{ background: "rgba(219,39,119,0.1)", padding: "10px 14px", fontWeight: 700, fontSize: 13, display: "flex", alignItems: "center", gap: 8, borderBottom: "1px solid var(--border)" }}>
               <FiTarget size={14} color="#db2777" /> Caption Templates
             </div>
             <div style={{ padding: 14, display: "flex", flexDirection: "column", gap: 10 }}>
               {setup.captions.map((cap, i) => (
                 <div key={i} style={{ display: "flex", gap: 8, alignItems: "flex-start" }}>
-                  <div style={{ flex: 1, background: "rgba(255,255,255,0.05)", border: "1.5px solid var(--border)", borderRadius: 8, padding: "10px 12px", fontSize: 12, lineHeight: 1.6 }}>
+                  <div style={{ flex: 1, background: "var(--bg-base)", border: "1px solid var(--border)", borderRadius: 8, padding: "10px 12px", fontSize: 12, lineHeight: 1.6 }}>
                     {cap}
                   </div>
-                  <button onClick={() => copyCaption(cap, i)} style={{ flexShrink: 0, background: "none", border: "1.5px solid var(--border)", borderRadius: 6, padding: "6px 8px", cursor: "pointer", color: copiedIdx === i ? "#059669" : "var(--text-muted)" }}>
+                  <button onClick={() => copyCaption(cap, i)} style={{ flexShrink: 0, background: "none", border: "1px solid var(--border)", borderRadius: 6, padding: "6px 8px", cursor: "pointer", color: copiedIdx === i ? "#059669" : "var(--text-muted)" }}>
                     {copiedIdx === i ? <FiCheck size={13} /> : <FiCopy size={13} />}
                   </button>
                 </div>
@@ -204,10 +204,10 @@ function GeneratedSetupCard({ setup, onSaveFlow }) {
         )}
 
         {/* Reel Ideas & Hashtags */}
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+        <div className="form-row">
           {setup.reelIdeas?.length > 0 && (
-            <div style={{ border: "2px solid var(--border)", borderRadius: 10, overflow: "hidden" }}>
-              <div style={{ background: "rgba(5,150,105,0.1)", padding: "10px 14px", fontWeight: 700, fontSize: 12, display: "flex", alignItems: "center", gap: 6, borderBottom: "2px solid var(--border)" }}>
+            <div style={{ border: "1px solid var(--border)", borderRadius: 10, overflow: "hidden" }}>
+              <div style={{ background: "rgba(5,150,105,0.1)", padding: "10px 14px", fontWeight: 700, fontSize: 12, display: "flex", alignItems: "center", gap: 6, borderBottom: "1px solid var(--border)" }}>
                 <FiFilm size={13} color="#059669" /> Reel Ideas
               </div>
               <div style={{ padding: 12 }}>
@@ -222,8 +222,8 @@ function GeneratedSetupCard({ setup, onSaveFlow }) {
           )}
 
           {setup.hashtags?.length > 0 && (
-            <div style={{ border: "2px solid var(--border)", borderRadius: 10, overflow: "hidden" }}>
-              <div style={{ background: "rgba(245,196,0,0.1)", padding: "10px 14px", fontWeight: 700, fontSize: 12, display: "flex", alignItems: "center", gap: 6, borderBottom: "2px solid var(--border)" }}>
+            <div style={{ border: "1px solid var(--border)", borderRadius: 10, overflow: "hidden" }}>
+              <div style={{ background: "rgba(245,196,0,0.1)", padding: "10px 14px", fontWeight: 700, fontSize: 12, display: "flex", alignItems: "center", gap: 6, borderBottom: "1px solid var(--border)" }}>
                 <FiHash size={13} color="var(--accent)" /> Hashtags
               </div>
               <div style={{ padding: 12, display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -250,17 +250,17 @@ function GeneratedSetupCard({ setup, onSaveFlow }) {
           disabled={saving || saved}
           style={{
             background: saved ? "#059669" : "var(--accent)",
-            border: "2px solid #000",
+            border: "1px solid var(--border)",
             borderRadius: 10,
             padding: "12px 20px",
-            fontWeight: 800,
+            fontWeight: 700,
             fontSize: 14,
             cursor: saving || saved ? "default" : "pointer",
             display: "flex",
             alignItems: "center",
             justifyContent: "center",
             gap: 8,
-            boxShadow: "3px 3px 0 #000",
+            boxShadow: "var(--shadow-sm)",
             color: "#000",
           }}
         >
@@ -467,7 +467,7 @@ export default function AIAgentPage() {
   return (
     <div className="app-shell">
       <Sidebar />
-      <main className="page-content" style={{ display: "flex", flexDirection: "column", height: "100vh", padding: 0 }}>
+      <main className="page-content chat-page" style={{ display: "flex", flexDirection: "column", height: "100vh", padding: 0 }}>
 
         {/* Header */}
         <div style={{
@@ -480,11 +480,11 @@ export default function AIAgentPage() {
           flexShrink: 0,
         }}>
           <div>
-            <h1 style={{ fontWeight: 800, fontSize: 20, margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
-              🤖 AI Business Setup Agent
+            <h1 style={{ fontWeight: 700, fontSize: 20, margin: 0, display: "flex", alignItems: "center", gap: 10 }}>
+              AI setup assistant
             </h1>
             <p style={{ color: "var(--text-muted)", fontSize: 12, margin: "3px 0 0", fontWeight: 600 }}>
-              Type in any language — English, Tamil, Hindi, Telugu... AI understands all!
+              Describe your business in any language, and it sets up your automation.
             </p>
           </div>
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
@@ -493,7 +493,7 @@ export default function AIAgentPage() {
                 href="https://aistudio.google.com/app/apikey"
                 target="_blank"
                 rel="noopener noreferrer"
-                style={{ fontSize: 11, color: "#fb923c", fontWeight: 700, textDecoration: "underline" }}
+                style={{ fontSize: 11, color: "var(--orange)", fontWeight: 700, textDecoration: "underline" }}
               >
                 ⚠️ Get Free Gemini API Key
               </a>
@@ -510,7 +510,7 @@ export default function AIAgentPage() {
             <span>⚠️</span>
             <span>
               <strong>GEMINI_API_KEY</strong> is missing. Get your free key at{" "}
-              <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" style={{ color: "#fb923c", fontWeight: 700 }}>
+              <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener noreferrer" style={{ color: "var(--orange)", fontWeight: 700 }}>
                 aistudio.google.com
               </a>
               {" "}→ paste it in <code>.env.local</code> → restart server.
@@ -535,8 +535,8 @@ export default function AIAgentPage() {
 
           {isTyping && (
             <div style={{ display: "flex", gap: 10, alignItems: "flex-end", marginBottom: 16 }}>
-              <div style={{ width: 34, height: 34, borderRadius: "50%", background: "linear-gradient(135deg,#7c3aed,#db2777)", border: "2px solid #000", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>🤖</div>
-              <div style={{ background: "var(--bg-surface)", border: "2px solid #000", borderRadius: "16px 16px 16px 4px", boxShadow: "3px 3px 0 #000" }}>
+              <div style={{ width: 34, height: 34, borderRadius: "50%", background: "var(--accent-dim)", border: "1px solid var(--border)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 16 }}>🤖</div>
+              <div style={{ background: "var(--bg-surface)", border: "1px solid var(--border)", borderRadius: "16px 16px 16px 4px", boxShadow: "var(--shadow-sm)" }}>
                 <TypingDots />
               </div>
             </div>
@@ -547,14 +547,14 @@ export default function AIAgentPage() {
 
         {/* Suggestions (shown when few messages) */}
         {messages.length <= 2 && !isTyping && (
-          <div style={{ padding: "0 28px 12px", display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div className="chat-suggestions" style={{ padding: "0 28px 12px", display: "flex", gap: 8, flexWrap: "wrap" }}>
             {STARTER_SUGGESTIONS.map((s, i) => (
               <button
                 key={i}
                 onClick={() => sendMessage(s)}
                 style={{
                   background: "var(--bg-surface)",
-                  border: "2px solid var(--border)",
+                  border: "1px solid var(--border)",
                   borderRadius: 20,
                   padding: "6px 14px",
                   fontSize: 12,
@@ -585,7 +585,7 @@ export default function AIAgentPage() {
             ref={inputRef}
             id="ai-agent-input"
             className="form-input"
-            placeholder="Type in any language — Tamil, English, Hindi... (e.g. 'நான் course sell பண்றேன்')"
+            placeholder="e.g. நான் course sell பண்றேன்"
             value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendMessage(); } }}
@@ -595,6 +595,7 @@ export default function AIAgentPage() {
           />
           <button
             id="ai-agent-send"
+            aria-label="Send message"
             className="btn btn-primary"
             onClick={() => sendMessage()}
             disabled={isTyping || !input.trim()}

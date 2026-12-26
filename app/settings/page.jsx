@@ -31,6 +31,7 @@ function SettingsContent() {
   const [saving,   setSaving]   = useState(false);
   const [saved,    setSaved]    = useState(false);
   const [loading,  setLoading]  = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [copied,   setCopied]   = useState(false);
   const [successMsg, setSuccessMsg] = useState("");
 
@@ -50,6 +51,10 @@ function SettingsContent() {
             setSettings((s) => ({ ...s, ...data }));
             if (data.igUsername) setAccount(data);
           }
+          setLoading(false);
+        }).catch((err) => {
+          console.error("Error fetching settings:", err);
+          setLoadError(true);
           setLoading(false);
         });
       });
@@ -109,13 +114,17 @@ function SettingsContent() {
           </div>
         </div>
 
+        {loadError && (
+          <div className="load-error" role="alert">Your settings could not be loaded. Check your connection and refresh the page.</div>
+        )}
+
         <div style={{ maxWidth: 620, display: "flex", flexDirection: "column", gap: 20 }}>
 
           {/* Success banner */}
           {successMsg && (
             <div style={{
               background: "rgba(34,211,165,0.1)", border: "1px solid rgba(34,211,165,0.3)",
-              borderRadius: 12, padding: "14px 20px", color: "#22d3a5",
+              borderRadius: 12, padding: "14px 20px", color: "var(--green)",
               fontWeight: 600, fontSize: 14, animation: "slideUp 0.3s ease"
             }}>
               {successMsg}
@@ -135,7 +144,7 @@ function SettingsContent() {
               /* Connected */
               <div>
                 <div style={{
-                  display: "flex", alignItems: "center", gap: 14,
+                  display: "flex", flexWrap: "wrap", alignItems: "center", gap: 14,
                   background: "rgba(34,211,165,0.08)", borderRadius: 12,
                   padding: "14px 16px", marginBottom: 16,
                   border: "1px solid rgba(34,211,165,0.2)"
@@ -167,7 +176,7 @@ function SettingsContent() {
                   <TokenStatusBadge />
                 </div>
 
-                <div style={{ display: "flex", gap: 10 }}>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 10 }}>
                   <a href="/api/auth/instagram" className="btn btn-primary btn-sm">🔄 Reconnect (fix expired token)</a>
                   <button className="btn btn-danger btn-sm" onClick={handleDisconnect}>Disconnect</button>
                 </div>
@@ -313,7 +322,7 @@ function FixTokenCard() {
           marginTop: 12, padding: "10px 14px", borderRadius: 8, fontSize: 13,
           background: msg.type === "ok" ? "rgba(34,211,165,0.1)" : "rgba(239,68,68,0.1)",
           border: `1px solid ${msg.type === "ok" ? "rgba(34,211,165,0.3)" : "rgba(239,68,68,0.3)"}`,
-          color: msg.type === "ok" ? "#22d3a5" : "#ef4444",
+          color: msg.type === "ok" ? "var(--green)" : "#ef4444",
         }}>
           {msg.text}
         </div>
