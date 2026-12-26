@@ -1,5 +1,6 @@
 "use client";
 import { Handle, Position } from "@xyflow/react";
+import { MediaThumb } from "./ReelPicker";
 
 const IG_ICON = (
   <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
@@ -44,8 +45,7 @@ export function TriggerNode({ data, selected, isConnectable }) {
     <div className={`fn fn-trigger${selected ? " fn-selected" : ""}`}>
       <div className="fn-header">
         {IG_ICON}
-        <span className="fn-platform">INSTAGRAM</span>
-        <span className="fn-title">Instagram Trigger</span>
+        <span className="fn-title">When this happens</span>
       </div>
       {/* Body is the click target — NOT the wrapper */}
       <div className="fn-body" onClick={data.onOpen} style={{ cursor: "pointer" }}>
@@ -53,17 +53,24 @@ export function TriggerNode({ data, selected, isConnectable }) {
           <span className="fn-type-icon">{icon}</span>
           <span className="fn-type-label">{label}</span>
         </div>
-        {data.allMessages ? (
-          <div className="fn-desc">Triggers on all messages</div>
+        {["persistent_menu", "ice_breaker"].includes(data.triggerType) ? null : data.allMessages ? (
+          <div className="fn-desc">Any text</div>
         ) : data.keywords?.length > 0 ? (
           <div className="fn-chips">
             {data.keywords.map(k => <span key={k} className="fn-chip">#{k}</span>)}
           </div>
         ) : (
-          <div className="fn-desc fn-hint">Tap to set up</div>
+          <div className="fn-desc fn-hint">Tap to add keywords</div>
         )}
-        {data.mediaScope === "specific" && <div className="fn-desc">📌 Specific reel</div>}
-        {data.mediaScope === "position" && <div className="fn-desc">🔢 Every {data.mediaPosition}{data.mediaPosition===3?"rd":"th"} post</div>}
+        {data.triggerType === "comment" && data.mediaScope === "specific" && (
+          data.mediaId ? (
+            <div className="fn-media">
+              <MediaThumb key={data.mediaId} item={data.media} className="fn-media-thumb" />
+              <span>{data.media?.caption || "One selected post"}</span>
+            </div>
+          ) : <div className="fn-desc fn-hint">No reel picked yet</div>
+        )}
+        {data.triggerType === "comment" && data.mediaScope === "position" && <div className="fn-desc">🔢 Every {data.mediaPosition}{data.mediaPosition===3?"rd":"th"} post</div>}
       </div>
       <Handle
         type="source"
@@ -82,9 +89,8 @@ export function MessageNode({ data, selected, isConnectable }) {
     <div className={`fn fn-message${selected ? " fn-selected" : ""}`}>
       <div className="fn-header">
         {IG_ICON}
-        <span className="fn-platform">INSTAGRAM</span>
         <span className="fn-title">Send Message</span>
-        <button className="fn-del" onClick={e => { e.stopPropagation(); data.onDelete(); }}>✕</button>
+        <button className="fn-del" aria-label="Delete step" onClick={e => { e.stopPropagation(); data.onDelete(); }}>✕</button>
       </div>
       <div className="fn-body" onClick={data.onOpen} style={{ cursor: "pointer" }}>
         {data.cardImageUrl && (
@@ -102,16 +108,16 @@ export function MessageNode({ data, selected, isConnectable }) {
         {data.cardTitle && (
           <div className="fn-card-title-preview" style={{ 
             fontWeight: "700", 
-            fontSize: "11px", 
+            fontSize: "13px", 
             color: "#1e293b", 
             marginBottom: 4,
-            lineHeight: "14px"
+            lineHeight: "18px"
           }}>
             {data.cardTitle}
           </div>
         )}
         {data.message
-          ? <div className="fn-msg-preview" style={{ fontSize: "11px", color: "#64748b" }}>{data.message}</div>
+          ? <div className="fn-msg-preview" style={{ fontSize: "13px", color: "#64748b" }}>{data.message}</div>
           : <div className="fn-desc fn-hint">Tap to write the message</div>
         }
         {data.linkLabel && (
@@ -120,8 +126,8 @@ export function MessageNode({ data, selected, isConnectable }) {
           </div>
         )}
       </div>
-      <Handle type="target" position={Position.Left}  id="in"  isConnectable={isConnectable} style={{ ...H.green,  left:  -8 }} />
-      <Handle type="source" position={Position.Right} id="out" isConnectable={isConnectable} style={{ ...H.green,  right: -8 }} />
+      <Handle type="target" position={Position.Left}  id="in"  isConnectable={isConnectable} style={{ ...H.green }} />
+      <Handle type="source" position={Position.Right} id="out" isConnectable={isConnectable} style={{ ...H.green }} />
     </div>
   );
 }
@@ -137,22 +143,21 @@ export function FollowNode({ data, selected, isConnectable }) {
     <div className={`fn fn-follow${selected ? " fn-selected" : ""}`}>
       <div className="fn-header">
         {IG_ICON}
-        <span className="fn-platform">INSTAGRAM</span>
         <span className="fn-title">Follow Request</span>
-        <button className="fn-del" onClick={e => { e.stopPropagation(); data.onDelete(); }}>✕</button>
+        <button className="fn-del" aria-label="Delete step" onClick={e => { e.stopPropagation(); data.onDelete(); }}>✕</button>
       </div>
       <div className="fn-body" onClick={data.onOpen} style={{ cursor: "pointer" }}>
         {lines.map((l, i) => <div key={i} className="fn-follow-line">{l}</div>)}
         <div className="fn-follow-btn">✓ {data.btnLabel || "I'm Following"}</div>
         {/* Branch labels */}
         <div style={{ display:"flex", justifyContent:"flex-end", gap:6, marginTop:8 }}>
-          <span style={{ fontSize:9, color:"#059669", fontWeight:700 }}>✓ Yes →</span>
-          <span style={{ fontSize:9, color:"#dc2626", fontWeight:700 }}>✗ No →</span>
+          <span style={{ fontSize:12, color:"#059669", fontWeight:700 }}>✓ Yes →</span>
+          <span style={{ fontSize:12, color:"#dc2626", fontWeight:700 }}>✗ No →</span>
         </div>
       </div>
-      <Handle type="target" position={Position.Left}  id="in"      isConnectable={isConnectable} style={{ ...H.pink,  left:  -8 }} />
-      <Handle type="source" position={Position.Right} id="out-yes" isConnectable={isConnectable} style={{ ...H.green, right: -8, top: "62%" }} />
-      <Handle type="source" position={Position.Right} id="out-no"  isConnectable={isConnectable} style={{ ...H.red,   right: -8, top: "80%" }} />
+      <Handle type="target" position={Position.Left}  id="in"      isConnectable={isConnectable} style={{ ...H.pink }} />
+      <Handle type="source" position={Position.Right} id="out-yes" isConnectable={isConnectable} style={{ ...H.green, top: "62%" }} />
+      <Handle type="source" position={Position.Right} id="out-no"  isConnectable={isConnectable} style={{ ...H.red, top: "80%" }} />
     </div>
   );
 }
@@ -164,12 +169,12 @@ export function LikeNode({ data, selected, isConnectable }) {
       <div className="fn-header">
         <span style={{ fontSize: 18 }}>❤️</span>
         <span className="fn-title">Like Post</span>
-        <button className="fn-del" onClick={e => { e.stopPropagation(); data.onDelete(); }}>✕</button>
+        <button className="fn-del" aria-label="Delete step" onClick={e => { e.stopPropagation(); data.onDelete(); }}>✕</button>
       </div>
       <div className="fn-body" style={{ cursor: "default" }}>
         <div className="fn-desc">Auto-like the triggering post/comment</div>
       </div>
-      <Handle type="target" position={Position.Left} id="in" isConnectable={isConnectable} style={{ ...H.red, left: -8 }} />
+      <Handle type="target" position={Position.Left} id="in" isConnectable={isConnectable} style={{ ...H.red }} />
     </div>
   );
 }

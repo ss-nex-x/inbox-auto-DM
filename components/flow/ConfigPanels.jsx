@@ -1,6 +1,6 @@
 "use client";
-import { useState, useEffect } from "react";
-import { useAuth } from "@/components/AuthGuard";
+import { useState } from "react";
+import { ReelField } from "./ReelPicker";
 
 const TRIGGER_TYPES = [
   { id:"comment",         icon:"💬", label:"Comment",        desc:"Trigger when someone comments on your post/reel" },
@@ -12,16 +12,22 @@ const TRIGGER_TYPES = [
 ];
 
 /* ── Trigger Panel (4-step wizard) ───────────────────────────────────── */
-export function TriggerPanel({ cfg, onChange, onClose }) {
+export function TriggerPanel({ cfg, onChange, onClose, library }) {
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [step, setStep] = useState(1);
   const [kwInput, setKwInput]     = useState("");
   const [rpInput, setRpInput]     = useState("");
 
   function set(key, val) { onChange({ ...cfg, [key]: val }); }
 
+  // Accepts "link, price" in one go; matching ignores case, so duplicates do too.
   function addKw() {
-    const v = kwInput.trim();
-    if (v && !cfg.keywords.includes(v)) { set("keywords", [...cfg.keywords, v]); setKwInput(""); }
+    const next = [...cfg.keywords];
+    for (const v of kwInput.split(",").map(s => s.trim()).filter(Boolean)) {
+      if (!next.some(k => k.toLowerCase() === v.toLowerCase())) next.push(v);
+    }
+    if (next.length !== cfg.keywords.length) set("keywords", next);
+    setKwInput("");
   }
   function delKw(k) { set("keywords", cfg.keywords.filter(x => x !== k)); }
 
@@ -31,28 +37,44 @@ export function TriggerPanel({ cfg, onChange, onClose }) {
   }
   function delReply(i) { set("commentReplies", cfg.commentReplies.filter((_, j) => j !== i)); }
 
-  const STEPS = ["Trigger Type","Keywords","Media","Comment Reply"];
+  // Only ask what applies: menu and ice-breaker taps have no text to match,
+  // and picking a post or replying publicly only makes sense for comments.
+  const STEPS =
+    cfg.triggerType === "comment" ? ["Starts from", "Keywords", "Reel or post", "Public reply"] :
+    ["persistent_menu", "ice_breaker"].includes(cfg.triggerType) ? ["Starts from"] :
+    ["Starts from", "Keywords"];
+
+  // Typed text that was never "added" would be lost on the way out, so keep it.
+  function goTo(n) { if (step === 2) addKw(); if (step === 4) addReply(); setStep(n); }
+  function finish() { if (step === 2) addKw(); if (step === 4) addReply(); onClose(); }
+  function nav() {
+    const last = step >= STEPS.length;
+    return (
+      <div className="cfg-nav-row">
+        {step > 1 && <button className="cfg-back" onClick={() => goTo(step - 1)}>Back</button>}
+        <button className={`cfg-next ${last ? "cfg-done" : ""}`} onClick={() => last ? finish() : goTo(step + 1)}>
+          {last ? "Done" : `Next: ${STEPS[step]}`}
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="cfg-panel">
       {/* Header */}
       <div className="cfg-header">
-        <div className="cfg-ig-dot">📸</div>
         <div>
-          <div className="cfg-platform">INSTAGRAM</div>
-          <div className="cfg-title">Instagram Trigger</div>
+          <div className="cfg-title">When this happens</div>
         </div>
-        <button className="cfg-close" onClick={onClose}>✕</button>
+        <button className="cfg-close" aria-label="Close" onClick={finish}>✕</button>
       </div>
 
       {/* Step nav */}
       <div className="cfg-step-nav">
-        <div className="cfg-step-title">Configure Trigger</div>
-        <div className="cfg-step-subtitle">Step {step} of 4</div>
         <div className="cfg-step-pills">
           {STEPS.map((s, i) => (
             <button key={i} className={`cfg-pill ${step===i+1?"active":step>i+1?"done":""}`}
-              onClick={() => setStep(i+1)}>
+              aria-current={step===i+1?"step":undefined} onClick={() => goTo(i+1)}>
               <span className="cfg-pill-num">{step>i+1?"✓":i+1}</span>
               <span className="cfg-pill-label">{s}</span>
             </button>
@@ -66,7 +88,7 @@ export function TriggerPanel({ cfg, onChange, onClose }) {
         {/* ─ Step 1 ─ */}
         {step === 1 && (
           <>
-            <div className="cfg-section-label">Select trigger type</div>
+            <div className="cfg-section-label">What starts this automation?</div>
             <div className="trigger-grid">
               {TRIGGER_TYPES.map(t => (
                 <button key={t.id} className={`trig-card ${cfg.triggerType===t.id?"selected":""}`}
@@ -78,19 +100,19 @@ export function TriggerPanel({ cfg, onChange, onClose }) {
                 </button>
               ))}
             </div>
-            <button className="cfg-next" onClick={() => setStep(2)}>Next: Keywords →</button>
+            {nav()}
           </>
         )}
 
         {/* ─ Step 2 ─ */}
         {step === 2 && (
           <>
-            <div className="cfg-section-label">Trigger Keywords</div>
-            <div className="cfg-hint">Define keywords that will trigger this automation</div>
+            <div className="cfg-section-label">Which words should it look for?</div>
+            <div className="cfg-hint">Any one of these words is enough. Capital or small letters both work.</div>
             <div className="cfg-toggle-row">
               <div>
-                <div className="cfg-toggle-title">Trigger for all messages</div>
-                <div className="cfg-toggle-sub">Enable to trigger on all messages</div>
+                <div className="cfg-toggle-title">Reply to everyone</div>
+                <div className="cfg-toggle-sub">Skip keywords and reply every time</div>
               </div>
               <label className="toggle">
                 <input type="checkbox" checked={cfg.allMessages} onChange={e => set("allMessages", e.target.checked)}/>
@@ -100,7 +122,7 @@ export function TriggerPanel({ cfg, onChange, onClose }) {
             {!cfg.allMessages && (
               <>
                 <div className="kw-input-row">
-                  <input className="form-input" placeholder="Add a new keyword"
+                  <input className="form-input" placeholder="e.g. link, price" aria-label="Keyword"
                     value={kwInput} onChange={e => setKwInput(e.target.value)}
                     onKeyDown={e => e.key==="Enter" && addKw()}/>
                   <button className="btn btn-primary btn-sm" onClick={addKw}>+ Add</button>
@@ -109,32 +131,29 @@ export function TriggerPanel({ cfg, onChange, onClose }) {
                   {cfg.keywords.map(k => (
                     <div key={k} className="kw-chip">
                       <span className="kw-hash">#</span>{k}
-                      <button onClick={() => delKw(k)} className="kw-del">🗑</button>
+                      <button onClick={() => delKw(k)} aria-label={`Remove ${k}`} className="kw-del">✕</button>
                     </div>
                   ))}
                 </div>
               </>
             )}
-            <div className="cfg-nav-row">
-              <button className="cfg-back" onClick={() => setStep(1)}>← Back</button>
-              <button className="cfg-next" onClick={() => setStep(3)}>Next: Media →</button>
-            </div>
+            {nav()}
           </>
         )}
 
         {/* ─ Step 3 ─ */}
         {step === 3 && (
           <>
-            <div className="cfg-section-label">Media Selection</div>
-            <div className="cfg-hint">Choose which posts/reels trigger this automation</div>
+            <div className="cfg-section-label">Which reel or post?</div>
             <div className="media-options">
               {[
-                { id:"all",      icon:"📱", label:"All Posts & Reels", desc:"Triggers on any post or reel" },
-                { id:"specific", icon:"🎬", label:"Specific Reel",     desc:"Pick from your recent posts" },
-                { id:"position", icon:"🔢", label:"By Position",       desc:"E.g. every 3rd image" },
+                { id:"all",      icon:"📱", label:"All reels and posts", desc:"A comment on any of them" },
+                { id:"specific", icon:"🎬", label:"One reel or post", desc:"You pick which one" },
+                { id:"position", icon:"🔢", label:"By position", desc:"For example, every 3rd post" },
               ].map(o => (
                 <button key={o.id} className={`media-card ${cfg.mediaScope===o.id?"selected":""}`}
-                  onClick={() => set("mediaScope", o.id)}>
+                  aria-pressed={cfg.mediaScope===o.id}
+                  onClick={() => { set("mediaScope", o.id); if (o.id === "specific" && !cfg.mediaId) setPickerOpen(true); }}>
                   <span className="media-card-icon">{o.icon}</span>
                   <div>
                     <div className="media-card-label">{o.label}</div>
@@ -146,12 +165,9 @@ export function TriggerPanel({ cfg, onChange, onClose }) {
 
             {/* ── Live Reel Picker ─────────────────────────── */}
             {cfg.mediaScope === "specific" && (
-              <ReelPicker
-                selectedId={cfg.mediaId}
-                onSelect={(id, permalink) => {
-                  onChange({ ...cfg, mediaId: id, mediaPermalink: permalink });
-                }}
-              />
+              <ReelField library={library} selectedId={cfg.mediaId}
+                open={pickerOpen} onOpenChange={setPickerOpen}
+                onSelect={m => onChange({ ...cfg, mediaId: m.id, mediaPermalink: m.permalink })}/>
             )}
 
             {cfg.mediaScope === "position" && (
@@ -163,22 +179,19 @@ export function TriggerPanel({ cfg, onChange, onClose }) {
               </div>
             )}
 
-            <div className="cfg-nav-row">
-              <button className="cfg-back" onClick={() => setStep(2)}>← Back</button>
-              <button className="cfg-next" onClick={() => setStep(4)}>Next: Comment Reply →</button>
-            </div>
+            {nav()}
           </>
         )}
 
         {/* ─ Step 4 ─ */}
         {step === 4 && (
           <>
-            <div className="cfg-section-label">Comment Reply Settings</div>
-            <div className="cfg-hint">Configure automatic replies to comments on your posts</div>
+            <div className="cfg-section-label">Reply under the comment too?</div>
+            <div className="cfg-hint">A short public reply, in addition to the DM.</div>
             <div className="cfg-toggle-row">
               <div>
-                <div className="cfg-toggle-title">Enable Comment Reply</div>
-                <div className="cfg-toggle-sub">Enable to send automatic replies to comments</div>
+                <div className="cfg-toggle-title">Public reply</div>
+                <div className="cfg-toggle-sub">Post a reply under their comment</div>
               </div>
               <label className="toggle">
                 <input type="checkbox" checked={cfg.commentReplyEnabled}
@@ -189,7 +202,7 @@ export function TriggerPanel({ cfg, onChange, onClose }) {
             {cfg.commentReplyEnabled && (
               <>
                 <div className="cfg-row-between" style={{marginTop:12,marginBottom:8}}>
-                  <div className="cfg-section-label" style={{marginBottom:0}}>Reply Messages</div>
+                  <div className="cfg-section-label" style={{marginBottom:0}}>Replies</div>
                   <span className="cfg-hint" style={{fontSize:10}}>One is chosen at random</span>
                 </div>
                 <div className="reply-list">
@@ -197,7 +210,7 @@ export function TriggerPanel({ cfg, onChange, onClose }) {
                     <div key={i} className="reply-item">
                       <span className="reply-icon">💬</span>
                       <span className="reply-text">{r}</span>
-                      <button className="reply-del" onClick={() => delReply(i)}>✕</button>
+                      <button aria-label="Remove reply" className="reply-del" onClick={() => delReply(i)}>✕</button>
                     </div>
                   ))}
                 </div>
@@ -209,15 +222,17 @@ export function TriggerPanel({ cfg, onChange, onClose }) {
                 </div>
               </>
             )}
-            <div className="cfg-nav-row" style={{marginTop:20}}>
-              <button className="cfg-back" onClick={() => setStep(3)}>← Back</button>
-              <button className="cfg-next cfg-done" onClick={onClose}>✓ Done</button>
-            </div>
+            {nav()}
           </>
         )}
       </div>
     </div>
   );
+}
+
+function Count({ value, max, note }) {
+  const n = (value || "").length;
+  return <div className={`form-hint ${n > max ? "cfg-warn" : ""}`}>{note ? `${note} ` : ""}{n}/{max}</div>;
 }
 
 /* ── Message Node Panel ───────────────────────────────────────────────── */
@@ -230,55 +245,52 @@ export function MessagePanel({ cfg, onChange, onClose }) {
       <div className="cfg-header">
         <span style={{fontSize:20}}>✉️</span>
         <div>
-          <div className="cfg-platform">INSTAGRAM</div>
           <div className="cfg-title">Send Message</div>
         </div>
-        <button className="cfg-close" onClick={onClose}>✕</button>
+        <button className="cfg-close" aria-label="Close" onClick={onClose}>✕</button>
       </div>
       <div className="cfg-body">
         <div className="form-group">
-          <label className="form-label">Message Text</label>
-          <textarea className="form-textarea" rows={4} placeholder={"Hey 👋 Here's your link!"}
+          <label className="form-label" htmlFor="msg-text">Message</label>
+          <textarea id="msg-text" className="form-textarea" rows={5} placeholder={"Hey 👋 Here's your link!"}
             value={cfg.message||""} onChange={e => set("message", e.target.value)}/>
-          <div className="form-hint">
-            {hasButton 
-              ? "Acts as the card description / subtitle. Instagram limits this to 80 characters."
-              : "Standard text message sent directly to the user."
-            }
-          </div>
+          {hasButton && <Count value={cfg.message} max={80} note="With a button, Instagram shows only the first 80 characters."/>}
         </div>
 
-        <div className="cfg-section-label" style={{marginTop:16}}>Visual Card Settings (optional)</div>
-        <div className="cfg-hint" style={{marginBottom:10}}>Used only if Action Button is active below.</div>
-
+        <div className="cfg-section-label" style={{marginTop:20}}>Link button (optional)</div>
         <div className="form-group">
-          <label className="form-label">Card Title</label>
-          <input className="form-input" placeholder="e.g. Agentic AI-IHub IIT Roorkee"
-            value={cfg.cardTitle||""} onChange={e => set("cardTitle", e.target.value)}/>
-          <div className="form-hint">Bold header at the top of the card (Max 80 chars).</div>
-        </div>
-
-        <div className="form-group">
-          <label className="form-label">Card Image URL</label>
-          <input className="form-input" placeholder="https://example.com/image.jpg"
-            value={cfg.cardImageUrl||""} onChange={e => set("cardImageUrl", e.target.value)}/>
-          <div className="form-hint">URL of a public JPG/PNG image to display as card banner.</div>
-        </div>
-
-        <div className="cfg-section-label" style={{marginTop:16}}>Action Button</div>
-        <div className="form-group">
-          <label className="form-label">Button Label</label>
-          <input className="form-input" placeholder="e.g. Apply here"
+          <label className="form-label" htmlFor="msg-label">Button text</label>
+          <input id="msg-label" className="form-input" placeholder="e.g. Apply here" maxLength={20}
             value={cfg.linkLabel||""} onChange={e => set("linkLabel", e.target.value)}/>
-          <div className="form-hint">Text shown on the button (Max 20 chars).</div>
+          <Count value={cfg.linkLabel} max={20}/>
         </div>
         <div className="form-group">
-          <label className="form-label">Button URL</label>
-          <input className="form-input" placeholder="https://yourlink.com"
+          <label className="form-label" htmlFor="msg-url">Link</label>
+          <input id="msg-url" className="form-input" type="url" inputMode="url" placeholder="https://yourlink.com"
             value={cfg.linkUrl||""} onChange={e => set("linkUrl", e.target.value)}/>
-          <div className="form-hint">Web link opened when the user clicks the button.</div>
+          {!hasButton && (cfg.linkLabel || cfg.linkUrl) && (
+            <div className="form-hint cfg-warn">Add both the button text and the link, or the button won&apos;t be sent.</div>
+          )}
         </div>
-        <button className="cfg-next cfg-done" style={{marginTop:8}} onClick={onClose}>✓ Save</button>
+
+        {(hasButton || cfg.cardTitle || cfg.cardImageUrl) && (
+          <>
+            <div className="cfg-section-label" style={{marginTop:20}}>Card above the button</div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="msg-title">Title</label>
+              <input id="msg-title" className="form-input" placeholder="Here is your link!"
+                value={cfg.cardTitle||""} onChange={e => set("cardTitle", e.target.value)}/>
+              <Count value={cfg.cardTitle} max={80}/>
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="msg-img">Image link (optional)</label>
+              <input id="msg-img" className="form-input" type="url" inputMode="url" placeholder="https://example.com/image.jpg"
+                value={cfg.cardImageUrl||""} onChange={e => set("cardImageUrl", e.target.value)}/>
+              <div className="form-hint">A public JPG or PNG.</div>
+            </div>
+          </>
+        )}
+        <div className="cfg-nav-row"><button className="cfg-next cfg-done" onClick={onClose}>Done</button></div>
       </div>
     </div>
   );
@@ -294,114 +306,29 @@ export function FollowPanel({ cfg, onChange, onClose }) {
       <div className="cfg-header">
         <span style={{fontSize:20}}>👥</span>
         <div>
-          <div className="cfg-platform">INSTAGRAM</div>
           <div className="cfg-title">Follow Request</div>
         </div>
-        <button className="cfg-close" onClick={onClose}>✕</button>
+        <button className="cfg-close" aria-label="Close" onClick={onClose}>✕</button>
       </div>
       <div className="cfg-body">
-        <div className="cfg-hint" style={{marginBottom:12}}>Message shown before the user follows your account</div>
-        {lines.map((l, i) => (
-          <div key={i} className="form-group">
-            <input className="form-input" value={l}
-              onChange={e => { const nl=[...lines]; nl[i]=e.target.value; set("lines", nl); }}/>
-          </div>
-        ))}
         <div className="form-group">
-          <label className="form-label">Button Label</label>
-          <input className="form-input" placeholder="I'm Following"
-            value={cfg.btnLabel||"I'm Following"} onChange={e => set("btnLabel", e.target.value)}/>
+          <label className="form-label" htmlFor="follow-text">Message asking them to follow</label>
+          <textarea id="follow-text" className="form-textarea" rows={6} value={lines.join("\n")}
+            onChange={e => set("lines", e.target.value.split("\n"))}/>
         </div>
-        <div className="cfg-section-label" style={{marginTop:16}}>Branch: After Follow</div>
+        <div className="form-group">
+          <label className="form-label" htmlFor="follow-btn">Button text</label>
+          <input id="follow-btn" className="form-input" placeholder="I'm Following"
+            value={cfg.btnLabel ?? "I'm Following"} onChange={e => set("btnLabel", e.target.value)}/>
+        </div>
+        <div className="cfg-section-label" style={{marginTop:16}}>What happens next</div>
         <div className="cfg-hint" style={{marginBottom:8}}>
-          🟢 <strong>Followed</strong> &rarr; connect &ldquo;out-yes&rdquo; handle to a Send Message node with your link<br/>
-          🔴 <strong>Not followed</strong> &rarr; connect &ldquo;out-no&rdquo; handle to a Like node
+          Drag from the <strong>green dot (Yes)</strong> to the message followers should get,
+          and from the <strong>red dot (No)</strong> to the message for everyone else.
         </div>
-        <button className="cfg-next cfg-done" style={{marginTop:8}} onClick={onClose}>✓ Save</button>
+        <div className="cfg-nav-row"><button className="cfg-next cfg-done" onClick={onClose}>Done</button></div>
       </div>
     </div>
   );
 }
 
-/* ── Reel Picker ──────────────────────────────────────────────────────────── */
-function ReelPicker({ selectedId, onSelect }) {
-  const { user } = useAuth();
-  const [media,   setMedia]   = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error,   setError]   = useState("");
-
-  useEffect(() => {
-    if (!user) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setLoading(true);
-    fetch(`/api/instagram/media?userId=${user.uid}`)
-      .then(r => r.json())
-      .then(d => {
-        if (d.error) { setError(d.error); setMedia([]); }
-        else         { setMedia(d.media || []); setError(""); }
-      })
-      .catch(e => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [user]);
-
-  if (loading) return (
-    <div className="reel-picker-loading">
-      <span className="spinner" style={{width:20,height:20,borderColor:"#e2e6ed",borderTopColor:"#7c3aed"}}/>
-      <span>Loading your posts…</span>
-    </div>
-  );
-
-  if (error) return (
-    <div className="reel-picker-error">
-      <span>⚠️</span>
-      <div>
-        <div style={{fontWeight:600,marginBottom:2}}>Couldn&apos;t load media</div>
-        <div style={{fontSize:11,opacity:0.8}}>{error}</div>
-      </div>
-    </div>
-  );
-
-  if (!media.length) return (
-    <div className="reel-picker-empty">No posts found on your Instagram account.</div>
-  );
-
-  return (
-    <div style={{marginTop:12}}>
-      <div className="cfg-section-label" style={{marginBottom:8}}>Your Recent Posts & Reels</div>
-      <div className="reel-grid">
-        {media.map(m => {
-          const isSelected = selectedId === m.id;
-          const isReel = m.media_type === "VIDEO";
-          const thumb = m.thumbnail_url || m.media_url;
-          return (
-            <button
-              key={m.id}
-              className={`reel-card${isSelected ? " reel-selected" : ""}`}
-              onClick={() => onSelect(m.id, m.permalink)}
-              title={m.caption || m.permalink}
-            >
-              {thumb ? (
-                <img src={thumb} alt={m.caption || "post"} className="reel-thumb"/>
-              ) : (
-                <div className="reel-thumb reel-thumb-placeholder">
-                  {isReel ? "🎬" : "🖼️"}
-                </div>
-              )}
-              {isReel && <div className="reel-badge-video">▶ Reel</div>}
-              {isSelected && <div className="reel-selected-tick">✓</div>}
-              {m.caption && (
-                <div className="reel-caption">{m.caption.slice(0,55)}{m.caption.length>55?"…":""}</div>
-              )}
-            </button>
-          );
-        })}
-      </div>
-      {selectedId && (
-        <div className="reel-selected-info">
-          ✅ Selected media ID: <strong style={{fontFamily:"monospace",fontSize:11}}>{selectedId}</strong>
-          <button className="reel-clear" onClick={() => onSelect("", "")}>✕ Clear</button>
-        </div>
-      )}
-    </div>
-  );
-}

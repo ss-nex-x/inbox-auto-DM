@@ -25,6 +25,8 @@ const NODE_TYPES = {
   likeNode: LikeNode,
 };
 
+const newNodeId = (type) => `${type}-${Date.now()}`;
+
 /* ─── Default trigger config ──────────────────────────────────────────── */
 const DEFAULT_TRIG = {
   triggerType: "comment",
@@ -208,7 +210,7 @@ function BuilderInner() {
 
   /* ── ADD ACTION NODE ──────────────────────────────────────────────── */
   function addActionNode(type) {
-    const nid = `${type}-${Date.now()}`;
+    const nid = newNodeId(type);
 
     const defaultCfg =
       type === "follow"
@@ -230,6 +232,8 @@ function BuilderInner() {
 
     /* Position new node in the visible viewport area, offset from existing nodes */
     let position = { x: 520, y: 200 };
+    /* Continue from the last step that can lead somewhere, so nothing is left unconnected */
+    const source = nodes.filter(n => n.type !== "likeNode").sort((a, b) => b.position.x - a.position.x)[0];
     try {
       const existingNodes = rfInstance.getNodes();
       if (existingNodes.length > 0) {
@@ -238,7 +242,7 @@ function BuilderInner() {
         const avgY = existingNodes.reduce((s, n) => s + n.position.y, 0) / existingNodes.length;
         position = {
           x: maxX + 80,
-          y: avgY + (Math.random() - 0.5) * 80,
+          y: source ? source.position.y : avgY,
         };
       } else {
         // Convert screen center to flow coords so node appears in view
@@ -262,6 +266,14 @@ function BuilderInner() {
       position,
       data: makeNodeData(nid, defaultCfg),
     }]);
+
+    if (source) {
+      onConnect({
+        source: source.id, target: nid, targetHandle: "in",
+        sourceHandle: source.type === "followNode" ? "out-yes" : "out",
+      });
+    }
+    setTimeout(() => rfInstance.fitView({ padding: 0.25, maxZoom: 1, duration: 300 }), 120);
 
     /* Open its config panel immediately */
     if (type !== "like") {
@@ -337,6 +349,55 @@ function BuilderInner() {
     setSaving(false);
   }
 
+  /* ── recent posts, shared by the picker and the trigger node ─────── */
+  const needsMedia = trigCfg.triggerType === "comment" && trigCfg.mediaScope === "specific";
+  const [mediaTry, setMediaTry] = useState(0);
+  const [mediaState, setMediaState] = useState({ media: [], status: "loading", error: "" });
+  useEffect(() => {
+    if (!needsMedia || !user) return;
+    let live = true;
+    fetch(`/api/instagram/media?userId=${user.uid}`)
+      .then(r => r.json())
+      .then(d => { if (d.error) throw new Error(d.error); return d.media || []; })
+      .then(media => live && setMediaState({ media, status: "ready", error: "" }))
+      .catch(e => live && setMediaState({ media: [], status: "error", error: e.message }));
+    return () => { live = false; };
+  }, [needsMedia, user, mediaTry]);
+  const library = {
+    ...mediaState,
+    reload: () => { setMediaState({ media: [], status: "loading", error: "" }); setMediaTry(n => n + 1); },
+  };
+  const pickedMedia = mediaState.media.find(m => m.id === trigCfg.mediaId);
+
+  /* The thumbnail is display-only (Instagram's image links expire), so it is
+     added when rendering and never saved with the automation. */
+  const shownNodes = useMemo(() => nodes.map(n =>
+    n.id === "trigger" ? { ...n, data: { ...n.data, media: pickedMedia } } : n
+  ), [nodes, pickedMedia]);
+
+  /* ── what still stops this automation from sending anything ──────── */
+  const todo = useMemo(() => {
+    const list = [];
+    const usesKeywords = !["persistent_menu", "ice_breaker"].includes(trigCfg.triggerType);
+    if (usesKeywords && !trigCfg.allMessages && trigCfg.keywords.length === 0)
+      list.push({ open: "trigger", text: "Add a keyword, or turn on Reply to everyone" });
+    if (needsMedia && !trigCfg.mediaId)
+      list.push({ open: "trigger", text: "Pick the reel or post" });
+    const reached = new Set(["trigger"]);
+    for (let grew = true; grew;) {
+      grew = false;
+      for (const e of edges) if (reached.has(e.source) && !reached.has(e.target)) { reached.add(e.target); grew = true; }
+    }
+    const actions = nodes.filter(n => n.id !== "trigger");
+    if (!actions.some(n => n.type !== "likeNode")) list.push({ text: "Add a message to send" });
+    for (const n of actions) {
+      const c = nodeCfgs[n.id] || {};
+      if (!reached.has(n.id)) list.push({ open: n.type === "likeNode" ? null : n.id, text: "Connect every step to the one before it" });
+      if (n.type === "messageNode" && !c.message?.trim() && !(c.linkLabel && c.linkUrl)) list.push({ open: n.id, text: "Write the message" });
+    }
+    return list;
+  }, [trigCfg, needsMedia, nodes, edges, nodeCfgs]);
+
   /* ── derive panel type ───────────────────────────────────────────── */
   const panelType = useMemo(() => {
     if (!panel) return null;
@@ -372,17 +433,17 @@ function BuilderInner() {
             className="builder-name"
             value={campName}
             onChange={e => setCampName(e.target.value)}
-            placeholder="Automation name…"
+            placeholder="Automation name" aria-label="Automation name"
           />
-          <span className="builder-name-pen">✏️</span>
+          
         </div>
 
         {/* ── Add Action buttons ─────────────────────────── */}
         <div className="topbar-actions">
-          <span className="topbar-actions-label">+ Add Action</span>
-          <button className="add-node-btn add-node-msg"    onClick={() => addActionNode("message")}>✉️ Message</button>
-          <button className="add-node-btn add-node-follow" onClick={() => addActionNode("follow")}>👥 Follow</button>
-          <button className="add-node-btn add-node-like"   onClick={() => addActionNode("like")}>❤️ Like</button>
+          <span className="topbar-actions-label">Add a step</span>
+          <button className="add-node-btn add-node-msg"    onClick={() => addActionNode("message")}>Message</button>
+          <button className="add-node-btn add-node-follow" onClick={() => addActionNode("follow")}>Ask to follow</button>
+          <button className="add-node-btn add-node-like"   onClick={() => addActionNode("like")}>Like</button>
         </div>
 
         <div className="builder-spacer" style={{ flex:1 }}/>
@@ -405,10 +466,11 @@ function BuilderInner() {
         {panel && panelType && (
           <div className="builder-panel-wrap">
             {panelType === "trigger" && (
-              <TriggerPanel cfg={trigCfg} onChange={setTrigCfg} onClose={closePanel}/>
+              <TriggerPanel library={library} cfg={trigCfg} onChange={setTrigCfg} onClose={closePanel}/>
             )}
             {panelType === "message" && (
               <MessagePanel
+                key={panel}
                 cfg={nodeCfgs[panel] || {}}
                 onChange={c => updateNodeCfg(panel, c)}
                 onClose={closePanel}
@@ -416,6 +478,7 @@ function BuilderInner() {
             )}
             {panelType === "follow" && (
               <FollowPanel
+                key={panel}
                 cfg={nodeCfgs[panel] || {}}
                 onChange={c => updateNodeCfg(panel, c)}
                 onClose={closePanel}
@@ -427,18 +490,14 @@ function BuilderInner() {
         {/* React Flow canvas */}
         <div className="builder-canvas">
           <ReactFlow
-            nodes={nodes}
+            nodes={shownNodes}
             edges={edges}
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
-            onNodeDoubleClick={(_, node) => {
-              if (node.id === "trigger") setPanel("trigger");
-              else setPanel(node.id);
-            }}
             nodeTypes={NODE_TYPES}
             fitView
-            fitViewOptions={{ padding: 0.35 }}
+            fitViewOptions={{ padding: 0.25, maxZoom: 1 }}
             minZoom={0.15}
             maxZoom={2}
             proOptions={{ hideAttribution: true }}
@@ -459,7 +518,13 @@ function BuilderInner() {
             {/* Hint pill */}
             {!panel && (
               <Panel position="top-center">
-                <div className="canvas-hint">Tap a box to edit it. Drag from its <strong>coloured dot</strong> to connect it.</div>
+                {todo.length > 0 ? (
+                  <button type="button" className="builder-todo" disabled={!todo[0].open} onClick={() => setPanel(todo[0].open)}>
+                    <strong>{todo.length === 1 ? "1 thing left" : `${todo.length} things left`}</strong> {todo[0].text}
+                  </button>
+                ) : (
+                  <div className="canvas-hint">Tap a box to edit it. Drag from its <strong>dot</strong> to connect it.</div>
+                )}
               </Panel>
             )}
           </ReactFlow>
