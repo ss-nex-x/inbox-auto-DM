@@ -16,6 +16,7 @@ import {
   FiMessageCircle,
   FiBookOpen,
   FiCalendar,
+  FiSend,
   FiMenu,
   FiX
 } from "react-icons/fi";
@@ -28,6 +29,7 @@ const NAV_GROUPS = [
     { href: "/calendar",          icon: FiCalendar,      label: "Calendar" },
   ] },
   { title: "Replies", items: [
+    { href: "/resend",            icon: FiSend,          label: "Resend links" },
     { href: "/ai-agent",          icon: FiMessageCircle, label: "AI setup assistant" },
     { href: "/knowledge-base",    icon: FiBookOpen,      label: "Knowledge base" },
     { href: "/persistent-menu",   icon: FiList,          label: "DM menu" },
